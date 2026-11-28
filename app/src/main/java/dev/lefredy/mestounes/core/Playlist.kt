@@ -93,10 +93,21 @@ class Playlist private constructor(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is Playlist) return false
-        return id != null && id == other.id
+        return id != null && id == other.id &&
+            name == other.name &&
+            owned == other.owned &&
+            playlistRef == other.playlistRef &&
+            updatedAt == other.updatedAt &&
+            deleted == other.deleted
     }
 
     override fun hashCode(): Int {
-        return id?.hashCode() ?: System.identityHashCode(this)
+        var result = id?.hashCode() ?: System.identityHashCode(this)
+        result = 31 * result + name.hashCode()
+        result = 31 * result + owned.hashCode()
+        result = 31 * result + playlistRef.hashCode()
+        result = 31 * result + updatedAt.hashCode()
+        result = 31 * result + deleted.hashCode()
+        return result
     }
 }

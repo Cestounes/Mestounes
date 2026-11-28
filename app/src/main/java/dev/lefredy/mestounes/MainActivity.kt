@@ -34,16 +34,18 @@ class MainActivity : ComponentActivity() {
 
         val sessionToken = SessionToken(this, ComponentName(this, MediaService::class.java))
         controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
-
-        fileProvider?.onStartup() // remove if any casualties
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-
         super.onCreate(savedInstanceState)
+
         Log.d("MainActivity", "onCreate called")
+
         LocalLibrary.require(applicationContext)
         FileProvider.require(applicationContext)
+
+        fileProvider?.onStartup() // remove if any casualties
+
         enableEdgeToEdge()
         setContent { MainView() }
     }

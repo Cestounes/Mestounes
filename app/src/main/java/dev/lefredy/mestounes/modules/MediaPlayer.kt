@@ -15,6 +15,13 @@ class MediaPlayer private constructor() {
     private var player: Player? = null
     private var listener: Player.Listener? = null
 
+    // fingerprint of the origin of the current queue
+    // avoid reloading all media items when the queue has the same fingerprint
+    // if the queue gets modified by any mean, switch back to "custom"
+    // fingerprints format: mode@item:sort#count (i.e. TrackList@all:AlphaAsc#5281)
+    // can create errors, but we overlook cuz it's fast af
+    private var queueOrigin: String = "custom"
+
     val onPlayerReady = Event0()
     val onIsPlayingChanged = Event1<Boolean>()
     val onPlayWhenReadyChanged = Event2<Boolean, Int>()
@@ -88,36 +95,18 @@ class MediaPlayer private constructor() {
         }
     }
 
-    suspend fun loadQueue(tracklist: List<Track>, at: Int, ms: Long): Int {
+    suspend fun loadQueue(tracklist: List<Track>, at: Int, ms: Long, origin: String? = null): Int {
         val _player = player ?: return NOT_INITIALIZED
-        val fileProvider = FileProvider.require()
-        val mediaItemList = tracklist.map {
-            val metadata = MediaMetadata.Builder()
-                .setTitle(it.title)
-                .setArtist(it.artistsString())
-                .setAlbumTitle(it.album)
-                .setAlbumArtist(it.albumArtist.name)
-                .setComposer(it.composer)
-                .setGenre(it.genreString())
-                .setTrackNumber(it.trackNumber)
-                .setDiscNumber(it.discNumber)
-                .setReleaseYear(it.date)
-                .setDescription(it.comment)
-                .build()
-            MediaItem.Builder()
-                .setMediaId(it.path)
-                .setUri(fileProvider.getTrackURI(it))
-                .setMediaMetadata(metadata)
-                .setTag(it)
-                .build()
+        val sameOrigin = origin == queueOrigin
+        if (sameOrigin) {
+            _player.seekTo(at, ms)
+        } else {
+            val fileProvider = FileProvider.require()
+            val mediaItemList = tracklist.map { it.toMediaItem(fileProvider) }
+            _player.setMediaItems(mediaItemList, at, ms)
+            _player.prepare()
+            queueOrigin = origin ?: "custom"
         }
-//        val mediaItemList = tracklist.mapNotNull {
-//            val uri = fileProvider.getTrackURI(it)
-//            if (uri == null) null
-//            else MediaItem.fromUri(uri)
-//        }
-        _player.setMediaItems(mediaItemList, at, ms)
-        _player.prepare()
         // Log.d("MediaPlayer", "queue: ${_player.getMediaItemAt(0)}")
         return OK
     }

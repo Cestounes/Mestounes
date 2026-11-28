@@ -86,10 +86,10 @@ fun TrackListScreen(
     TrackListContent(
         tracks = tracks,
         currentTrack = currentTrack,
-        onTrackClick = { clickedTrack, orderedTracks ->
+        onTrackClick = { clickedTrack, orderedTracks, origin ->
             scope.launch {
                 val startIndex = orderedTracks.indexOf(clickedTrack).coerceAtLeast(0)
-                mediaPlayer.loadQueue(orderedTracks, startIndex, 0L)
+                mediaPlayer.loadQueue(orderedTracks, startIndex, 0L, origin)
                 mediaPlayer.executePlay()
                 currentTrack = clickedTrack
             }
@@ -99,6 +99,20 @@ fun TrackListScreen(
 
 }
 
+fun sortOptionsToFingerprint(sort: TrackSortOption, dir: SortDirection): String {
+    val sortStr = when (sort) {
+        TrackSortOption.Alphabetical -> "Alpha"
+        TrackSortOption.RecentlyPlayed -> "Recent"
+        TrackSortOption.MostPlayed -> "Most"
+        TrackSortOption.ReleaseDate -> "Release"
+    }
+    val dirStr = when (dir) {
+        SortDirection.Ascending -> "Asc"
+        SortDirection.Descending -> "Desc"
+    }
+    return sortStr + dirStr
+}
+
 /**
  * Stateless UI — knows nothing about Room or ExoPlayer, making it easy to Preview and test.
  */
@@ -106,7 +120,7 @@ fun TrackListScreen(
 fun TrackListContent(
     tracks: List<Track>,
     currentTrack: Track? = null,
-    onTrackClick: (clickedTrack: Track, orderedTracks: List<Track>) -> Unit = { _, _ -> },
+    onTrackClick: (clickedTrack: Track, orderedTracks: List<Track>, origin: String?) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     var selectedSort by remember { mutableStateOf(TrackSortOption.Alphabetical) }
@@ -145,12 +159,24 @@ fun TrackListContent(
                     modifier = Modifier.fillMaxSize()
                 )
                 {
-                    sections.forEach {
-                        section ->
+                    val trackCount = sections.sumOf { it.tracks.size }
+                    sections.forEach { section ->
                         if (section.header != null){
                             item(key = "Header_${section.header}") { SectionHeader(section.header) }
                         }
-                        items(section.tracks, key = { it.path }) { track -> TrackListItem(track = track, isPlaying = track == currentTrack, onClick = {onTrackClick(track, orderedTracks)} ) }
+                        items(section.tracks, key = { it.path }) { track ->
+                            TrackListItem(
+                                track = track,
+                                isPlaying = track == currentTrack,
+                                onClick = {
+                                    onTrackClick(
+                                        track,
+                                        orderedTracks,
+                                        "TrackList@all:${sortOptionsToFingerprint(selectedSort, sortDirection)}#$trackCount"
+                                    )
+                                }
+                            )
+                        }
                     }
                     item ( key = "bottom_spacer" ) { Spacer(Modifier.height(80.dp)) }
                 }
