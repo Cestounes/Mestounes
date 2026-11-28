@@ -16,7 +16,8 @@ import kotlinx.coroutines.withContext
 
 class MediaPlayer private constructor() {
 
-    private var player: Player? = null
+    var player: Player? = null
+        private set
     private var listener: Player.Listener? = null
 
     // fingerprint of the origin of the current queue

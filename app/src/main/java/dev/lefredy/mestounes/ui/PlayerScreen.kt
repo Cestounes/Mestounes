@@ -95,7 +95,7 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
     val mediaPlayer = remember { MediaPlayer.require() }
 
     var isPlaying by remember { mutableStateOf(mediaPlayer.isPlaying()) }
-    DisposableEffect(mediaPlayer) {
+    DisposableEffect(mediaPlayer.player) {
         val listeners = Listeners()
         listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
             isPlaying = playing
@@ -182,7 +182,7 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
                         }
                 ) {
                     var currentTrack by remember { mutableStateOf<Track?>(null) }
-                    DisposableEffect(mediaPlayer) {
+                    DisposableEffect(mediaPlayer.player) {
                         val listeners = Listeners()
                         listeners += mediaPlayer.onMediaMetadataChanged.add {
                             currentTrack = mediaPlayer.getCurrentTrack()
@@ -219,31 +219,44 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
                         }) {
                             Text("Collapse Player")
                         }
+                        PlaybackSlider(::isPlayerOpen)
 
                         Row(
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().padding(24.dp, 0.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             val size = Modifier.size(48.dp)
                             IconButton(
                                 onClick = {mediaPlayer.executePrev()},
-                                modifier = Modifier.weight(1f),
-                                content = { Icons.SkipPrevious(size) }
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(92.dp)
+                                    .clip(RoundedCornerShape(46.dp, 8.dp, 8.dp, 46.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                content = { Icons.SkipPrevious(size, MaterialTheme.colorScheme.primary) }
                             )
                             IconButton(
                                 onClick = {
                                     if (isPlaying) mediaPlayer.executePause()
                                     else mediaPlayer.executePlay()
                                 },
-                                modifier = Modifier.weight(2f),
-                                content = { if (isPlaying) Icons.Pause(size) else Icons.Play(size) }
+                                modifier = Modifier
+                                    .weight(2f)
+                                    .height(92.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.primary),
+                                content = { if (isPlaying) Icons.Pause(size, MaterialTheme.colorScheme.onPrimary) else Icons.Play(size, MaterialTheme.colorScheme.onPrimary) }
                             )
                             IconButton(
                                 onClick = {mediaPlayer.executeNext()},
-                                modifier = Modifier.weight(1f),
-                                content = { Icons.SkipNext(size) }
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(92.dp)
+                                    .clip(RoundedCornerShape(8.dp, 46.dp, 46.dp, 8.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                content = { Icons.SkipNext(size, MaterialTheme.colorScheme.primary) }
                             )
                         }
-                        PlaybackSlider(::isPlayerOpen)
                     }
                 }
             }
@@ -278,7 +291,7 @@ fun MiniPlayer(
     val mediaPlayer = remember { MediaPlayer.require() }
 
     var isPlaying by remember { mutableStateOf(mediaPlayer.isPlaying()) }
-    DisposableEffect(mediaPlayer) {
+    DisposableEffect(mediaPlayer.player) {
         val listeners = Listeners()
         listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
             isPlaying = playing
@@ -287,7 +300,7 @@ fun MiniPlayer(
     }
 
     var currentTrack by remember { mutableStateOf<Track?>(null) }
-    DisposableEffect(mediaPlayer) {
+    DisposableEffect(mediaPlayer.player) {
         val listeners = Listeners()
         listeners += mediaPlayer.onMediaItemTransition.add {
             Log.d("PlayerScreen", "${mediaPlayer.getCurrentTrack()}")
@@ -412,7 +425,7 @@ fun PlaybackSlider(isPlayerOpen: () -> Boolean) {
     var mediaCurrentPosition by remember { mutableLongStateOf(mediaPlayer.getCurrentPosition()) }
 
     // Update current position periodically while playing
-    LaunchedEffect(mediaPlayer) {
+    LaunchedEffect(mediaPlayer.player) {
         while (true) {
 //            Log.d("MainActivity", "effect iteration (${isPlayerOpen()})")
             if (!isSeeking && isPlayerOpen()) {
@@ -423,12 +436,23 @@ fun PlaybackSlider(isPlayerOpen: () -> Boolean) {
             delay(100L.milliseconds) // Update every half second
         }
     }
+
+    var isPlaying by remember { mutableStateOf(mediaPlayer.isPlaying()) }
+    DisposableEffect(mediaPlayer.player) {
+        val listeners = Listeners()
+        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
+            isPlaying = playing
+        }
+        onDispose(listeners::dispose)
+    }
+
     Column (
         modifier = Modifier
             .padding(24.dp)
     ) {
         InteractiveWavySlider(
             value = currentPosition,
+            enabled = isPlaying,
             onValueChange = { newValue ->
                 isSeeking = true
                 currentPosition = newValue
@@ -497,9 +521,9 @@ fun InteractiveWavySlider(
             modifier = Modifier.fillMaxWidth().height(12.dp),
             wavelength = 40.dp,
             stopSize = 0.dp,
-            amplitude = { 1f },
+            amplitude = { prg -> (if (0.05f < prg && prg < 0.95f) 1f else 0f) * (if (enabled) 1f else 0f) },
             gapSize = 0.dp,
-            waveSpeed = 16.dp,
+            waveSpeed = 18.dp,
             stroke = Stroke(6 * LocalDensity.current.density, cap = StrokeCap.Round),
             trackStroke = Stroke(6 * LocalDensity.current.density, cap = StrokeCap.Round)
         )
