@@ -1,7 +1,10 @@
 package dev.lefredy.mestounes.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,9 +39,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Genre
 import dev.lefredy.mestounes.registry.LocalLibrary
+import dev.lefredy.mestounes.ui.component.SelectionBar
+import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 
 enum class GenreSortOrder(val label: String) {
     ASCENDING("A → Z"),
@@ -63,11 +70,18 @@ fun GenreListView(
 @Composable
 fun GenreListContent(
     genres: List<Genre>,
+    initialSelected: Set<Genre> = emptySet(),
     onGenreClick: (Genre) -> Unit = {},
     onPlayGenre: (Genre) -> Unit = {},
     onAddGenreToFavorites: (Genre) -> Unit = {},
 ) {
     var sortOrder by remember { mutableStateOf(GenreSortOrder.ASCENDING) }
+    var selectedGenres by remember { mutableStateOf(initialSelected) }
+    val isSelectionMode = selectedGenres.isNotEmpty()
+
+    BackHandler(enabled = isSelectionMode) {
+        selectedGenres = emptySet()
+    }
 
     val sortedGenres = remember(genres, sortOrder) {
         when (sortOrder) {
@@ -76,8 +90,25 @@ fun GenreListContent(
         }
     }
 
+    fun toggleSelection(genre: Genre) {
+        selectedGenres = if (genre in selectedGenres) {
+            selectedGenres - genre
+        } else {
+            selectedGenres + genre
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        if (sortedGenres.isNotEmpty()) {
+        AnimatedVisibility(visible = isSelectionMode) {
+            SelectionBar(
+                selectedCount = selectedGenres.size,
+                totalCount = sortedGenres.size,
+                onClearSelection = { selectedGenres = emptySet() },
+                onSelectAll = { selectedGenres = sortedGenres.toSet() },
+            )
+        }
+
+        if (!isSelectionMode && sortedGenres.isNotEmpty()) {
             GenreListSortHeader(
                 genreCount = sortedGenres.size,
                 sortOrder = sortOrder,
@@ -102,9 +133,16 @@ fun GenreListContent(
                 items(sortedGenres, key = { it.name }) { genre ->
                     GenreListItem(
                         genre = genre,
-                        onClick = { onGenreClick(genre) },
+                        isSelected = genre in selectedGenres,
+                        isSelectionMode = isSelectionMode,
+                        onClick = {
+                            if (isSelectionMode) toggleSelection(genre)
+                            else onGenreClick(genre)
+                        },
+                        onLongClick = { toggleSelection(genre) },
                         onPlay = { onPlayGenre(genre) },
                         onAddToFavorites = { onAddGenreToFavorites(genre) },
+                        onSelect = { toggleSelection(genre) },
                     )
                 }
             }
@@ -161,22 +199,39 @@ private fun GenreListEmptyState() {
 @Composable
 fun GenreListItem(
     genre: Genre,
+    isSelected: Boolean,
+    isSelectionMode: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onPlay: () -> Unit = {},
     onAddToFavorites: () -> Unit = {},
+    onSelect: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val displayName = genre.name.replaceFirstChar { it.titlecase() }
     val trackCountText = genre.trackCount?.let { count ->
         if (count == 1) "1 track" else "$count tracks"
     }
+    val rowShape = RoundedCornerShape(12.dp)
+    val rowBackground = if (isSelected) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onClick)
+            .clip(rowShape)
+            .background(rowBackground)
+            .let {
+                if (isSelected) it.border(2.dp, MaterialTheme.colorScheme.primary, rowShape)
+                else it
+            }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -184,13 +239,31 @@ fun GenreListItem(
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(
+                    if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            Icons.Equalizer(
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icons.Check(
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            } else {
+                Icons.Equalizer(
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -213,35 +286,76 @@ fun GenreListItem(
             }
         }
 
-        Box {
-            IconButton(
-                onClick = { menuExpanded = true },
-                modifier = Modifier.size(36.dp),
-            ) {
-                Icons.MoreVert(
-                    modifier = Modifier.size(20.dp),
-                    description = "Options for $displayName",
-                )
-            }
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Play") },
-                    onClick = {
-                        menuExpanded = false
-                        onPlay()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("Add to favorites") },
-                    onClick = {
-                        menuExpanded = false
-                        onAddToFavorites()
-                    },
-                )
+        if (!isSelectionMode) {
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icons.MoreVert(
+                        modifier = Modifier.size(20.dp),
+                        description = "Options for $displayName",
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Play") },
+                        onClick = {
+                            menuExpanded = false
+                            onPlay()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to favorites") },
+                        onClick = {
+                            menuExpanded = false
+                            onAddToFavorites()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Select") },
+                        onClick = {
+                            menuExpanded = false
+                            onSelect()
+                        },
+                    )
+                }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun GenreListPreview() {
+    val sampleGenres = listOf(
+        Genre("electronic", 24),
+        Genre("hip-hop", 15),
+        Genre("jazz", 8),
+        Genre("rock", 42),
+        Genre("ambient", 1),
+    )
+    PremierKotlinAppTheme {
+        GenreListContent(genres = sampleGenres)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun GenreListSelectionPreview() {
+    val sampleGenres = listOf(
+        Genre("electronic", 24),
+        Genre("hip-hop", 15),
+        Genre("jazz", 8),
+        Genre("rock", 42),
+    )
+    PremierKotlinAppTheme {
+        GenreListContent(
+            genres = sampleGenres,
+            initialSelected = setOf(sampleGenres[0], sampleGenres[2]),
+        )
     }
 }
