@@ -27,7 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -52,6 +52,7 @@ import dev.lefredy.mestounes.registry.entity.ArtistItem
 import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import dev.lefredy.mestounes.utils.Listeners
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -73,13 +74,15 @@ fun TrackListScreen(
     val mediaPlayer = remember { MediaPlayer.require() }
     var currentTrack by remember { mutableStateOf(mediaPlayer.getCurrentTrack()) }
 
-    LaunchedEffect(mediaPlayer) {
-         mediaPlayer.onPlayerReady += {
+    DisposableEffect(mediaPlayer) {
+        val listeners = Listeners()
+        listeners += mediaPlayer.onPlayerReady.add {
             currentTrack = mediaPlayer.getCurrentTrack()
         }
-        mediaPlayer.onMediaItemTransition += {
+        listeners += mediaPlayer.onMediaItemTransition.add {
             currentTrack = mediaPlayer.getCurrentTrack()
         }
+        onDispose(listeners::dispose)
     }
 
     val scope = rememberCoroutineScope()
@@ -159,7 +162,6 @@ fun TrackListContent(
                     modifier = Modifier.fillMaxSize()
                 )
                 {
-                    val trackCount = sections.sumOf { it.tracks.size }
                     sections.forEach { section ->
                         if (section.header != null){
                             item(key = "Header_${section.header}") { SectionHeader(section.header) }
@@ -172,7 +174,7 @@ fun TrackListContent(
                                     onTrackClick(
                                         track,
                                         orderedTracks,
-                                        "TrackList@all:${sortOptionsToFingerprint(selectedSort, sortDirection)}#$trackCount"
+                                        "TrackList@all:${sortOptionsToFingerprint(selectedSort, sortDirection)}"
                                     )
                                 }
                             )

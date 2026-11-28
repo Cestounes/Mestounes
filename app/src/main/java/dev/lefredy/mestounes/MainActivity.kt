@@ -41,8 +41,8 @@ class MainActivity : ComponentActivity() {
 
         Log.d("MainActivity", "onCreate called")
 
-        LocalLibrary.require(applicationContext)
-        FileProvider.require(applicationContext)
+        localLibrary = LocalLibrary.require(applicationContext)
+        fileProvider = FileProvider.require(applicationContext)
 
         fileProvider?.onStartup() // remove if any casualties
 

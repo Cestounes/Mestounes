@@ -9,6 +9,10 @@ import dev.lefredy.mestounes.utils.Event0
 import dev.lefredy.mestounes.utils.Event1
 import dev.lefredy.mestounes.utils.Event2
 import dev.lefredy.mestounes.utils.Event3
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withContext
 
 class MediaPlayer private constructor() {
 
@@ -42,6 +46,7 @@ class MediaPlayer private constructor() {
 
         const val OK = 0
         const val NOT_INITIALIZED = 1
+        const val EMPTY_QUEUE = 2
 
         private var instance: MediaPlayer? = null
 
@@ -91,6 +96,9 @@ class MediaPlayer private constructor() {
         listener = _listener
         onPlayerReady.call()
         return {
+            purgeListeners()
+            player?.removeListener(_listener)
+            queueOrigin = "custom"
             player = null
         }
     }
@@ -101,11 +109,22 @@ class MediaPlayer private constructor() {
         if (sameOrigin) {
             _player.seekTo(at, ms)
         } else {
+            var playAt = at
             val fileProvider = FileProvider.require()
-            val mediaItemList = tracklist.map { it.toMediaItem(fileProvider) }
-            _player.setMediaItems(mediaItemList, at, ms)
-            _player.prepare()
-            queueOrigin = origin ?: "custom"
+            val mediaItemList: List<MediaItem> = withContext(Dispatchers.IO) {
+                tracklist.map {
+                    async { it.toMediaItem(fileProvider) }
+                }.awaitAll().mapIndexed { index, item ->
+                    if (item == null && index < playAt) { playAt-- }
+                    item
+                }.filterNotNull()
+            }
+            withContext(Dispatchers.Main) {
+                if (playAt >= mediaItemList.size) return@withContext EMPTY_QUEUE
+                _player.setMediaItems(mediaItemList, at, ms)
+                _player.prepare()
+                queueOrigin = if (origin == null) "custom" else "$origin#${mediaItemList.size}"
+            }
         }
         // Log.d("MediaPlayer", "queue: ${_player.getMediaItemAt(0)}")
         return OK

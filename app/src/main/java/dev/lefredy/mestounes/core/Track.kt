@@ -138,12 +138,13 @@ class Track private constructor (
         composer, date, trackNumber, discNumber, comment,
     )
 
-    fun toMediaItem(fileProvider: FileProvider): MediaItem {
+    fun toMediaItem(fileProvider: FileProvider): MediaItem? {
         val hash = hashCode()
         if (mediaItem != null && mediaItemHashcode == hash) return mediaItem!!
+        val uri = fileProvider.getTrackURI(this) ?: return null
         mediaItem = MediaItem.Builder()
             .setMediaId("Mestounes:$path")
-            .setUri(fileProvider.getTrackURI(this))
+            .setUri(uri)
             .setMediaMetadata(MediaMetadata.Builder()
                 .setTitle(title)
                 .setArtist(artistsString())

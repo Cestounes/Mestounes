@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,6 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lefredy.mestounes.core.Track
 import dev.lefredy.mestounes.modules.MediaPlayer
+import dev.lefredy.mestounes.utils.Listeners
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -87,12 +91,17 @@ interface PlayerSheetProxy {
 @Composable
 fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content : @Composable (PlayerSheetProxy) -> Unit) {
 
-    val mediaPlayer = MediaPlayer.require()
+    val mediaPlayer = remember { MediaPlayer.require() }
 
     var isPlaying by remember { mutableStateOf(mediaPlayer.isPlaying()) }
-    mediaPlayer.onIsPlayingChanged += fun (playing: Boolean) {
-        isPlaying = playing
+    DisposableEffect(mediaPlayer) {
+        val listeners = Listeners()
+        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
+            isPlaying = playing
+        }
+        onDispose(listeners::dispose)
     }
+
 
     val localWindowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
@@ -172,12 +181,17 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
                         }
                 ) {
                     var currentTrack by remember { mutableStateOf<Track?>(null) }
-                    mediaPlayer.onMediaMetadataChanged += {
-                        currentTrack = mediaPlayer.getCurrentTrack()
+                    DisposableEffect(mediaPlayer) {
+                        val listeners = Listeners()
+                        listeners += mediaPlayer.onMediaMetadataChanged.add {
+                            currentTrack = mediaPlayer.getCurrentTrack()
+                        }
+                        listeners += mediaPlayer.onPlayerReady.add {
+                            currentTrack = mediaPlayer.getCurrentTrack()
+                        }
+                        onDispose(listeners::dispose)
                     }
-                    mediaPlayer.onPlayerReady += {
-                        currentTrack = mediaPlayer.getCurrentTrack()
-                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -260,20 +274,28 @@ fun MiniPlayer(
 
     val iconSize = 40.dp
 
-    val mediaPlayer = MediaPlayer.require()
+    val mediaPlayer = remember { MediaPlayer.require() }
 
     var isPlaying by remember { mutableStateOf(mediaPlayer.isPlaying()) }
-    mediaPlayer.onIsPlayingChanged += fun (playing: Boolean) {
-        isPlaying = playing
+    DisposableEffect(mediaPlayer) {
+        val listeners = Listeners()
+        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
+            isPlaying = playing
+        }
+        onDispose(listeners::dispose)
     }
 
     var currentTrack by remember { mutableStateOf<Track?>(null) }
-    mediaPlayer.onMediaItemTransition += {
-        Log.d("PlayerScreen", "${mediaPlayer.getCurrentTrack()}")
-        currentTrack = mediaPlayer.getCurrentTrack()
-    }
-    mediaPlayer.onPlayerReady += {
-        currentTrack = mediaPlayer.getCurrentTrack()
+    DisposableEffect(mediaPlayer) {
+        val listeners = Listeners()
+        listeners += mediaPlayer.onMediaItemTransition.add {
+            Log.d("PlayerScreen", "${mediaPlayer.getCurrentTrack()}")
+            currentTrack = mediaPlayer.getCurrentTrack()
+        }
+        listeners += mediaPlayer.onPlayerReady.add {
+            currentTrack = mediaPlayer.getCurrentTrack()
+        }
+        onDispose(listeners::dispose)
     }
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -471,21 +493,21 @@ fun InteractiveWavySlider(
     ) {
         LinearWavyProgressIndicator(
             progress = { value.coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth(),
-            wavelength = 24.dp,
+            modifier = Modifier.fillMaxWidth().height(12.dp),
+            wavelength = 40.dp,
             stopSize = 0.dp,
             amplitude = { 1f },
-//            color = MaterialTheme.colorScheme.tertiary,
-//            trackColor = MaterialTheme.colorScheme.secondary,
-            gapSize = (-1).dp,
-            waveSpeed = 10.dp
+            gapSize = 0.dp,
+            waveSpeed = 16.dp,
+            stroke = Stroke(6 * LocalDensity.current.density, cap = StrokeCap.Round),
+            trackStroke = Stroke(6 * LocalDensity.current.density, cap = StrokeCap.Round)
         )
         Box(
             modifier = Modifier
-                .width(4.dp)
-                .height(20.dp)
+                .width(6.dp)
+                .height(24.dp)
                 .offset(x = with(LocalDensity.current) { (value * widthPx).toDp() }, y = 0.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(RoundedCornerShape(3.dp))
                 .background(MaterialTheme.colorScheme.primary)
         )
     }
