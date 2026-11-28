@@ -47,6 +47,7 @@ class MediaPlayer private constructor() {
         const val OK = 0
         const val NOT_INITIALIZED = 1
         const val EMPTY_QUEUE = 2
+        const val OUT_OF_BOUNDS = 2
 
         private var instance: MediaPlayer? = null
 
@@ -104,10 +105,13 @@ class MediaPlayer private constructor() {
     }
 
     suspend fun loadQueue(tracklist: List<Track>, at: Int, ms: Long, origin: String? = null): Int {
+        if (tracklist.isEmpty()) return EMPTY_QUEUE
         val _player = player ?: return NOT_INITIALIZED
-        val sameOrigin = origin == queueOrigin
+        val sameOrigin = "$origin#${tracklist.size}" == queueOrigin
         if (sameOrigin) {
+            if (at >= _player.mediaItemCount) return OUT_OF_BOUNDS
             _player.seekTo(at, ms)
+            return OK
         } else {
             var playAt = at
             val fileProvider = FileProvider.require()
@@ -115,19 +119,19 @@ class MediaPlayer private constructor() {
                 tracklist.map {
                     async { it.toMediaItem(fileProvider) }
                 }.awaitAll().mapIndexed { index, item ->
-                    if (item == null && index < playAt) { playAt-- }
+                    if (item == null && index < at) { playAt-- }
                     item
                 }.filterNotNull()
             }
-            withContext(Dispatchers.Main) {
-                if (playAt >= mediaItemList.size) return@withContext EMPTY_QUEUE
-                _player.setMediaItems(mediaItemList, at, ms)
+            return withContext(Dispatchers.Main) {
+                if (mediaItemList.isEmpty()) return@withContext EMPTY_QUEUE
+                if (playAt >= mediaItemList.size) return@withContext OUT_OF_BOUNDS
+                _player.setMediaItems(mediaItemList, playAt, ms)
                 _player.prepare()
                 queueOrigin = if (origin == null) "custom" else "$origin#${mediaItemList.size}"
+                return@withContext OK
             }
         }
-        // Log.d("MediaPlayer", "queue: ${_player.getMediaItemAt(0)}")
-        return OK
     }
 
     fun executePlay(): Int {
