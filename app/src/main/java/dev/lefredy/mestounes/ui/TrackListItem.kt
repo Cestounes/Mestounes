@@ -31,6 +31,7 @@ import dev.lefredy.mestounes.core.Track
 import dev.lefredy.mestounes.registry.entity.ArtistItem
 import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
+import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 
 @Composable

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lefredy.mestounes.core.Track
 import dev.lefredy.mestounes.modules.MediaPlayer
+import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.utils.Listeners
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
