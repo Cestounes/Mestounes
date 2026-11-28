@@ -86,9 +86,7 @@ fun MainScreen(
             } // TODO: Issue #7 - AlbumList view
             MainTab.Tracks -> TrackListScreen()
 
-            MainTab.Genres -> TabPlaceholderView(tab.title) {
-                Icons.Equalizer(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: Issue #10 - GenreList view
+            MainTab.Genres -> GenreListView()
             MainTab.Tags -> TabPlaceholderView(tab.title) {
                 Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
             } // TODO: TagList view
