@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import android.util.Log
 import dev.lefredy.mestounes.registry.LocalLibrary
+import dev.lefredy.mestounes.storage.Stockage
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FileProvider private constructor(
@@ -38,12 +39,17 @@ class FileProvider private constructor(
     }
 
     //temporary
-    val lastUpdate: Long
-        get() = 0
+    var lastUpdate: Long
+        get() = try { Stockage(context).chargerLong("lastUpdate") } catch (e: Exception) { 0L }
+        set(value) = try { Stockage(context).sauvegarderLong("lastUpdate", value) } catch (e: Exception) {}
 
     fun onStartup(): Unit {
         // TODO: start a thread to scan library
+        Log.d("FileProvider", "Startup scan has been called")
+
         CoroutineScope(Dispatchers.IO).launch {
+            Log.d("FileProvider", "Startup scan thread has been launched")
+            val _lastUpdate = lastUpdate
             try {
                 val library = LocalLibrary.require(context)
                 // loop through library and get all tracks with no trackId
@@ -63,24 +69,41 @@ class FileProvider private constructor(
                 // scan storage for any item which las modified date is later than last update
                 //   - overwrite database entry
                 val musicDirectory = File("/storage/emulated/0/Music")
-                if (musicDirectory.exists() && musicDirectory.isDirectory) {
-                    val mp3Files = musicDirectory.walkTopDown().filter {
-                        it.isFile && it.extension.equals("mp3", ignoreCase = true)
+                val exists = musicDirectory.exists()
+                val isDirectory = musicDirectory.isDirectory
+                Log.d("FileProvider", "Scanning at $musicDirectory (exists: $exists, isDirectory: $isDirectory)")
+                if (exists && isDirectory) {
+                    var logLimitFilter = 0
+                    var logLimitScan = 50
+                    var fileSkipped = 0
+                    var fileDiscarded = 0
+                    var fileRead = 0
+                    Log.d("FileProvider", "LastUpdate is : $_lastUpdate")
+                    val mp3Files = musicDirectory.walkTopDown().toList().filter {
+                        val doScan = it.isFile && it.extension.equals("mp3", ignoreCase = true)
+                        if (logLimitFilter-- > 0) Log.d("FileProvider", "Filter $doScan for file $it")
+                        if (it.toString().contains("/Music/Seal/Audio/A Little Bit")) Log.d("FileProvider", "lastModified is ${it.lastModified()} for file $it")
+                        val isRecent = it.lastModified() > _lastUpdate
+                        if (doScan && !isRecent) fileSkipped++
+                        doScan && isRecent
                     }
+                    Log.d("FileProvider", "Scan filter finished, ${mp3Files.count()} files found")
                     for (file in mp3Files) {
-                        if (file.lastModified() > lastUpdate) {
-                            try {
-                                val track = Track.fromMetadata(context, Uri.fromFile(file))
-                                if (library.getTrackRaw(track.path)?.trackId == null) {
-                                    // only upsert file in library if it does not conflict with a server-owned entry
-                                    library.saveTrack(track)
-                                    Log.d("FileProvider", "Indexed local track: ${track.title}")
-                                }
-                            } catch (e: Exception) {
-                                Log.e("FileProvider", "Failed to parse: ${file.absolutePath}", e)
-                            }
+                        try {
+                            val track = Track.fromMetadata(context, Uri.fromFile(file))
+                            if (library.getTrackRaw(track.path)?.trackId == null) {
+                                // only upsert file in library if it does not conflict with a server-owned entry
+                                library.saveTrack(track)
+                                fileRead++
+                                Log.d("FileProvider", "Indexed local track: ${track.title}")
+                            } else fileDiscarded++
+                        } catch (e: Exception) {
+                            Log.e("FileProvider", "Failed to parse: ${file.absolutePath}", e)
                         }
+                        logLimitScan--
                     }
+                    Log.d("FileProvider", "Read: $fileRead, Discarded: $fileDiscarded, Skipped: $fileSkipped")
+                    if (fileRead + fileDiscarded != 0) lastUpdate = System.currentTimeMillis()
                 } else {
                     Log.d("FileProvider", "Library root folder doesn't exist")
                 }

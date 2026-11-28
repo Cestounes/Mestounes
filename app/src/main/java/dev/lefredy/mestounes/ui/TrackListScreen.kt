@@ -1,6 +1,5 @@
 package dev.lefredy.mestounes.ui
 
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -28,7 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,19 +45,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import dev.lefredy.mestounes.core.Track
+import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.registry.entity.ArtistItem
 import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
-import dev.lefredy.mestounes.viewModel.PlayerViewModel
-import kotlinx.coroutines.Dispatchers
+import dev.lefredy.mestounes.utils.Listeners
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
 import kotlin.math.roundToInt
 
 /**
@@ -76,32 +71,30 @@ fun TrackListScreen(
         }
     }
 
+    val mediaPlayer = remember { MediaPlayer.require() }
+    var currentTrack by remember { mutableStateOf(mediaPlayer.getCurrentTrack()) }
 
-    val playerViewModel = remember { PlayerViewModel.require() }
-    var currentlyPlayingPath by remember { mutableStateOf(playerViewModel.getCurrentMediaId()) }
-
-    LaunchedEffect(playerViewModel) {
-        playerViewModel.onPlayerReady += {
-            currentlyPlayingPath = playerViewModel.getCurrentMediaId()
+    DisposableEffect(mediaPlayer) {
+        val listeners = Listeners()
+        listeners += mediaPlayer.onPlayerReady.add {
+            currentTrack = mediaPlayer.getCurrentTrack()
         }
-        playerViewModel.onMediaMetadataChanged += {
-            currentlyPlayingPath = playerViewModel.getCurrentMediaId()
+        listeners += mediaPlayer.onMediaItemTransition.add {
+            currentTrack = mediaPlayer.getCurrentTrack()
         }
+        onDispose(listeners::dispose)
     }
 
     val scope = rememberCoroutineScope()
     TrackListContent(
         tracks = tracks,
-        currentlyPlayingPath = currentlyPlayingPath,
-        onTrackClick = { clickedTrack, orderedTracks ->
+        currentTrack = currentTrack,
+        onTrackClick = { clickedTrack, orderedTracks, origin ->
             scope.launch {
                 val startIndex = orderedTracks.indexOf(clickedTrack).coerceAtLeast(0)
-                val mediaItems = withContext(Dispatchers.Default) {
-                    orderedTracks.map { it.toMediaItem() }
-                }
-                playerViewModel.loadPlaylist(mediaItems, startIndex)
-                playerViewModel.play()
-                currentlyPlayingPath = clickedTrack.path
+                mediaPlayer.loadQueue(orderedTracks, startIndex, 0L, origin)
+                mediaPlayer.executePlay()
+                currentTrack = clickedTrack
             }
         },
         modifier = modifier,
@@ -109,27 +102,18 @@ fun TrackListScreen(
 
 }
 
-private fun Track.toMediaItem(): MediaItem {
-    val uri = if (path.startsWith("file://") || path.startsWith("content://")) {
-        Uri.parse(path)
-    } else {
-        Uri.fromFile(File(path))
+fun sortOptionsToFingerprint(sort: TrackSortOption, dir: SortDirection): String {
+    val sortStr = when (sort) {
+        TrackSortOption.Alphabetical -> "Alpha"
+        TrackSortOption.RecentlyPlayed -> "Recent"
+        TrackSortOption.MostPlayed -> "Most"
+        TrackSortOption.ReleaseDate -> "Release"
     }
-
-    val mediaMetadata = MediaMetadata.Builder()
-        .setTitle(title)
-        .setArtist(artists.joinToString(", ") { it.name })
-        .setAlbumArtist(albumArtist.name)
-        .setAlbumTitle(album)
-        .setTrackNumber(trackNumber)
-        .setDiscNumber(discNumber)
-        .build()
-
-    return MediaItem.Builder()
-        .setUri(uri)
-        .setMediaId(path)
-        .setMediaMetadata(mediaMetadata)
-        .build()
+    val dirStr = when (dir) {
+        SortDirection.Ascending -> "Asc"
+        SortDirection.Descending -> "Desc"
+    }
+    return sortStr + dirStr
 }
 
 /**
@@ -138,14 +122,14 @@ private fun Track.toMediaItem(): MediaItem {
 @Composable
 fun TrackListContent(
     tracks: List<Track>,
-    currentlyPlayingPath: String? = null,
-    onTrackClick: (clickedTrack: Track, orderedTracks: List<Track>) -> Unit = { _, _ -> },
+    currentTrack: Track? = null,
+    onTrackClick: (clickedTrack: Track, orderedTracks: List<Track>, origin: String?) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     var selectedSort by remember { mutableStateOf(TrackSortOption.Alphabetical) }
     var sortDirection by remember { mutableStateOf(SortDirection.Ascending) }
 
-    val sections =  remember(tracks, selectedSort, sortDirection) { sortAndGroupTracks(tracks, selectedSort, sortDirection) }
+    val sections = remember(tracks, selectedSort, sortDirection) { sortAndGroupTracks(tracks, selectedSort, sortDirection) }
 
     val orderedTracks = remember(sections) { sections.flatMap { it.tracks } }
 
@@ -178,12 +162,23 @@ fun TrackListContent(
                     modifier = Modifier.fillMaxSize()
                 )
                 {
-                    sections.forEach {
-                        section ->
+                    sections.forEach { section ->
                         if (section.header != null){
                             item(key = "Header_${section.header}") { SectionHeader(section.header) }
                         }
-                        items(section.tracks, key = { it.path }) { track -> TrackListItem(track = track, isPlaying = track.path == currentlyPlayingPath ,onClick = {onTrackClick(track, orderedTracks)} ) }
+                        items(section.tracks, key = { it.path }) { track ->
+                            TrackListItem(
+                                track = track,
+                                isPlaying = track == currentTrack,
+                                onClick = {
+                                    onTrackClick(
+                                        track,
+                                        orderedTracks,
+                                        "TrackList@all:${sortOptionsToFingerprint(selectedSort, sortDirection)}"
+                                    )
+                                }
+                            )
+                        }
                     }
                     item ( key = "bottom_spacer" ) { Spacer(Modifier.height(80.dp)) }
                 }
@@ -374,7 +369,7 @@ fun TrackListPreview() {
         )
         TrackListContent(
             tracks = sampleTracks,
-            currentlyPlayingPath = sampleTracks[1].path,
+            currentTrack = sampleTracks[1],
         )
     }
 }

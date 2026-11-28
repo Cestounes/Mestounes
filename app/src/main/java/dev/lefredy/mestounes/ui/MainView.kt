@@ -17,16 +17,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
-import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.rememberNavController
-import dev.lefredy.mestounes.viewModel.LocalMusicViewModel
-import dev.lefredy.mestounes.viewModel.PlayerViewModel
 
 @Composable
 fun MainView() {
-    val playerViewModel = PlayerViewModel.require()
-    val localMusicViewModel = LocalMusicViewModel.require()
-    val context = LocalContext.current
     val navController = rememberNavController()
 
     //rememberManagedExoPlayer()

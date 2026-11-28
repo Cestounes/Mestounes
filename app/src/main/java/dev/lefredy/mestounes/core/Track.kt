@@ -5,7 +5,10 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.core.net.toFile
 import androidx.core.text.isDigitsOnly
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import com.simplecityapps.ktaglib.KTagLib
+import dev.lefredy.mestounes.modules.FileProvider
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
@@ -27,6 +30,9 @@ class Track private constructor (
     var discNumber: Int = 0, // if missing, default to 0
     var comment: String = "", // can be empty. PS: comments are static to the original file and not user-defined
 ) {
+    private var mediaItem: MediaItem? = null // cache for playlist loading
+    private var mediaItemHashcode: Int = 0 // for cache invalidation
+
     constructor (trackEntity: TrackWithArtist): this (
         trackEntity.track.path,
         trackEntity.track.trackId,
@@ -82,7 +88,7 @@ class Track private constructor (
                 file.path.split("/").last().reversed().split(".", limit = 2).last().reversed()
             val artists: List<String> =
                 id3v2["ARTIST"]?.let { if (it.size == 1) it[0].split(",", ";", "feat.").map(String::trim) else it } ?:
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.split(",", ";", "feat.")?.map(String::trim) ?:
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.split(",", ";", "feat.", "Feat.")?.map(String::trim) ?:
                 listOf("Unknown")
             val album: String =
                 id3v2["ALBUM"]?.getOrNull(0)?.trim() ?:
@@ -99,19 +105,19 @@ class Track private constructor (
             val date: Int? =
                 id3v2["DATE"]?.joinToString("-")?.trim()?.split("-", ".", " ")?.firstOrNull{it.isDigitsOnly() && it.length == 4}?.toInt() ?:
                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)?.trim()?.split("-", ".", " ")?.firstOrNull{it.isDigitsOnly() && it.length == 4}?.toInt() ?:
-                id3v2["YEAR"]?.getOrNull(0)?.trim()?.toInt() ?:
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)?.trim()?.toInt()
+                try {id3v2["YEAR"]?.getOrNull(0)?.trim()?.toInt()} catch (e: Exception) { null } ?:
+                try {retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)?.trim()?.toInt()} catch (e: Exception) { null }
             val genres: List<String> =
                 id3v2["GENRE"]?.map(String::lowercase)?.map(String::trim)?.let { if (it.size == 1) it[0].split(",", ";", "feat.").map(String::trim) else it } ?:
                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)?.lowercase()?.split(",", ";", "feat.")?.map(String::trim) ?:
                 listOf()
             val trackNumber: Int =
-                id3v2["TRACKNUMBER"]?.getOrNull(0)?.split("/")?.firstOrNull()?.toInt() ?:
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)?.toInt() ?:
+                try {id3v2["TRACKNUMBER"]?.getOrNull(0)?.split("/")?.firstOrNull()?.toInt()} catch (e: Exception) { null } ?:
+                try {retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)?.toInt()} catch (e: Exception) { null } ?:
                 0
             val discNumber: Int =
-                id3v2["DISCNUMBER"]?.getOrNull(0)?.split("/")?.firstOrNull()?.toInt() ?:
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)?.toInt() ?:
+                try {id3v2["DISCNUMBER"]?.getOrNull(0)?.split("/")?.firstOrNull()?.toInt()} catch (e: Exception) { null } ?:
+                try {retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)?.toInt()} catch (e: Exception) { null } ?:
                 0
             val comment: String =
                 id3v2["COMMENT"]?.joinToString("; ")?.replace("\n", " ") ?:
@@ -132,6 +138,32 @@ class Track private constructor (
         composer, date, trackNumber, discNumber, comment,
     )
 
+    fun toMediaItem(fileProvider: FileProvider): MediaItem? {
+        val hash = hashCode()
+        if (mediaItem != null && mediaItemHashcode == hash) return mediaItem!!
+        val uri = fileProvider.getTrackURI(this) ?: return null
+        mediaItem = MediaItem.Builder()
+            .setMediaId("Mestounes:$path")
+            .setUri(uri)
+            .setMediaMetadata(MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artistsString())
+                .setAlbumTitle(album)
+                .setAlbumArtist(albumArtist.name)
+                .setComposer(composer)
+                .setGenre(genreString())
+                .setTrackNumber(trackNumber)
+                .setDiscNumber(discNumber)
+                .setReleaseYear(date)
+                .setDescription(comment)
+                .build())
+            .setTag(this)
+            .build()
+        mediaItemHashcode = hash
+        return mediaItem!!
+    }
+
+
     suspend fun fetchArtist(): Track {
         if (artists.isEmpty()) {
             artists.addAll(LocalLibrary.require().getArtistsFromTrack(this))
@@ -148,13 +180,47 @@ class Track private constructor (
         LocalLibrary.require().saveTrack(this)
     }
 
-    override fun equals(other: Any?): Boolean {
+    fun artistsString() = artists.joinToString(", ", transform = Artist::name).let { if (it.trim() == "") null else it } ?: "Unknown"
+    fun genreString() = genres?.joinToString(", ", transform = Genre::name)?.let { if (it.trim() == "") null else it } ?: "Unknown"
+
+    fun sameAs(other: Any?): Boolean {
         if (this === other) return true
         if (other !is Track) return false
         return path == other.path
     }
 
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Track) return false
+        return path == other.path &&
+                trackId == other.trackId &&
+                title == other.title &&
+                mediaLength == other.mediaLength &&
+                artists == other.artists &&
+                album == other.album &&
+                albumArtist == other.albumArtist &&
+                composer == other.composer &&
+                date == other.date &&
+                genres == other.genres &&
+                trackNumber == other.trackNumber &&
+                discNumber == other.discNumber &&
+                comment == other.comment
+    }
+
     override fun hashCode(): Int {
-        return path.hashCode()
+        var result = path.hashCode()
+        result = 31 * result + trackId.hashCode()
+        result = 31 * result + title.hashCode()
+        result = 31 * result + mediaLength.hashCode()
+        result = 31 * result + artists.hashCode()
+        result = 31 * result + album.hashCode()
+        result = 31 * result + albumArtist.hashCode()
+        result = 31 * result + composer.hashCode()
+        result = 31 * result + date.hashCode()
+        result = 31 * result + genres.hashCode()
+        result = 31 * result + trackNumber.hashCode()
+        result = 31 * result + discNumber.hashCode()
+        result = 31 * result + comment.hashCode()
+        return result
     }
 }

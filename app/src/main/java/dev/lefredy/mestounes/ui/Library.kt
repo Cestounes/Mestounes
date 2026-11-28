@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -48,6 +49,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import dev.lefredy.mestounes.utils.Listeners
 import dev.lefredy.mestounes.viewModel.LocalMusicViewModel
 import dev.lefredy.mestounes.viewModel.PlayerViewModel
 import kotlinx.serialization.Serializable
@@ -132,17 +134,21 @@ fun MusicListItem(
     val localMusicViewModel = LocalMusicViewModel.require()
     var isMusicPlaying by remember { mutableStateOf(playerViewModel.getCurrentMediaId() == key) }
     var isNextMusicPlaying by remember { mutableStateOf(playerViewModel.getCurrentMediaId() == nextKey) }
-    playerViewModel.onMediaMetadataChanged += { _ ->
-        if (playerViewModel.getCurrentMediaId() == key && !isMusicPlaying) {
-            isMusicPlaying = true
-        } else if (playerViewModel.getCurrentMediaId() != key && isMusicPlaying) {
-            isMusicPlaying = false
+    DisposableEffect(playerViewModel) {
+        val listeners = Listeners()
+        listeners += playerViewModel.onMediaMetadataChanged.add { _ ->
+            if (playerViewModel.getCurrentMediaId() == key && !isMusicPlaying) {
+                isMusicPlaying = true
+            } else if (playerViewModel.getCurrentMediaId() != key && isMusicPlaying) {
+                isMusicPlaying = false
+            }
+            if (playerViewModel.getCurrentMediaId() == nextKey && !isNextMusicPlaying) {
+                isNextMusicPlaying = true
+            } else if (playerViewModel.getCurrentMediaId() != nextKey && isNextMusicPlaying) {
+                isNextMusicPlaying = false
+            }
         }
-        if (playerViewModel.getCurrentMediaId() == nextKey && !isNextMusicPlaying) {
-            isNextMusicPlaying = true
-        } else if (playerViewModel.getCurrentMediaId() != nextKey && isNextMusicPlaying) {
-            isNextMusicPlaying = false
-        }
+        onDispose(listeners::dispose)
     }
 
     val paddingLeft by animateFloatAsState(
@@ -337,8 +343,12 @@ fun LocalFolderTabScreen(
             Text(text = currentLibraryPath)
 
             var currentMedia by remember { mutableStateOf(playerViewModel.getCurrentMediaId()) }
-            playerViewModel.onMediaMetadataChanged += { _ ->
-                currentMedia = playerViewModel.getCurrentMediaId()
+            DisposableEffect(playerViewModel) {
+                val listeners = Listeners()
+                listeners += playerViewModel.onMediaMetadataChanged.add { _ ->
+                    currentMedia = playerViewModel.getCurrentMediaId()
+                }
+                onDispose(listeners::dispose)
             }
 
             val keyList = localMusicViewModel.library.keys.sorted()
