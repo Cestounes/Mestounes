@@ -1,9 +1,13 @@
 package dev.lefredy.mestounes.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import java.io.File
 import android.net.Uri
+import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.EaseInElastic
 import androidx.compose.animation.core.EaseOutElastic
@@ -110,8 +114,20 @@ object LocalFolderTab {
 
 
 
+// Vérifie si l'application a le droit de lire les musiques selon la version du téléphone
+private fun hasAudioPermission(context: Context): Boolean {
+    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+}
+
+// Empêche de fouiller les dossiers sans autorisation et évite que l'application plante si le dossier est bloqué
 fun folderWalker(context: Context, folder: File, folderList: MutableList<String>, fileList: MutableList<String>) {
-    val folderContent = folder.listFiles()!!.toList()
+    if (!hasAudioPermission(context)) return
+    val folderContent = folder.listFiles()?.toList() ?: return
     for (item in folderContent) {
         if (item.isDirectory) {
             folderList.add(item.path)
@@ -316,17 +332,20 @@ fun LocalFolderTabScreen(
 
         composable<LocalFolderTab.Folder> { backStateEntry ->
             val folderArgs: LocalFolderTab.Folder = backStateEntry.toRoute()
+            val context = LocalContext.current
+            val permissionGranted = hasAudioPermission(context)
             var scannedFolder by remember { mutableStateOf(false) }
             val folders = remember { mutableStateListOf<String>() }
             val musics = remember { mutableStateListOf<String>() }
 
-            if (!scannedFolder) {
+            // On cherche et on garde en mémoire les musiques du dossier seulement si l'utilisateur a donné son accord
+            if (permissionGranted && !scannedFolder) {
                 if (folderArgs.folder in localMusicViewModel.cachedFolders.keys) {
                     folders.addAll(localMusicViewModel.cachedFolders[folderArgs.folder]!!.folders)
                     musics.addAll(localMusicViewModel.cachedFolders[folderArgs.folder]!!.musics)
                 } else {
                     folderWalker(
-                        LocalContext.current,
+                        context,
                         File(folderArgs.folder),
                         folders,
                         musics
