@@ -12,15 +12,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -97,6 +102,10 @@ fun SettingsScreenContent(
     onAuthClick: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
+    var showServerDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
+    var showQueueDialog by remember { mutableStateOf(false) }
+
     BackHandler(onBack = onBack)
 
     Column(
@@ -129,7 +138,7 @@ fun SettingsScreenContent(
                 SettingsRow(
                     title = "Server address",
                     subtitle = serverAddress,
-                    onClick = {},
+                    onClick = { showServerDialog = true },
                 )
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
                 SettingsSwitchRow(
@@ -146,13 +155,13 @@ fun SettingsScreenContent(
                 SettingsRow(
                     title = "Theme",
                     subtitle = themeMode.label,
-                    onClick = {},
+                    onClick = { showThemeDialog = true },
                 )
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
                 SettingsRow(
                     title = "Queue behavior",
                     subtitle = queueBehavior.label,
-                    onClick = {},
+                    onClick = { showQueueDialog = true },
                 )
             }
 
@@ -169,6 +178,125 @@ fun SettingsScreenContent(
             Spacer(modifier = Modifier.height(88.dp))
         }
     }
+
+    if (showServerDialog) {
+        ServerAddressDialog(
+            currentAddress = serverAddress,
+            onDismiss = { showServerDialog = false },
+            onConfirm = { newAddress ->
+                onServerAddressChange(newAddress)
+                showServerDialog = false
+            },
+        )
+    }
+
+    if (showThemeDialog) {
+        OptionPickerDialog(
+            title = "Choose theme",
+            options = ThemeMode.entries,
+            selected = themeMode,
+            labelOf = { it.label },
+            onSelect = {
+                onThemeModeChange(it)
+                showThemeDialog = false
+            },
+            onDismiss = { showThemeDialog = false },
+        )
+    }
+
+    if (showQueueDialog) {
+        OptionPickerDialog(
+            title = "Queue behavior",
+            options = QueueBehavior.entries,
+            selected = queueBehavior,
+            labelOf = { it.label },
+            onSelect = {
+                onQueueBehaviorChange(it)
+                showQueueDialog = false
+            },
+            onDismiss = { showQueueDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun ServerAddressDialog(
+    currentAddress: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(currentAddress) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Server address") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("URL") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(text.trim()) },
+                enabled = text.isNotBlank(),
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+private fun <T> OptionPickerDialog(
+    title: String,
+    options: List<T>,
+    selected: T,
+    labelOf: (T) -> String,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onSelect(option) }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = option == selected,
+                            onClick = { onSelect(option) },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = labelOf(option),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        },
+    )
 }
 
 @Composable
