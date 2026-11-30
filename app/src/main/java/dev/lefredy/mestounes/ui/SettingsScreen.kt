@@ -17,10 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -50,7 +52,9 @@ fun SettingsScreen(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     isLoggedIn: Boolean = false,
     onThemeModeChange: (ThemeMode) -> Unit = {},
-    onAuthClick: () -> Unit = {},
+    onLoginClick: () -> Unit = {},
+    onSignInClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -82,7 +86,9 @@ fun SettingsScreen(
             wifiOnlySync = it
             preferences.setWifiOnlySync(it)
         },
-        onAuthClick = onAuthClick,
+        onLoginClick = onLoginClick,
+        onSignInClick = onSignInClick,
+        onLogoutClick = onLogoutClick,
         onBack = onBack,
     )
 }
@@ -99,7 +105,9 @@ fun SettingsScreenContent(
     onThemeModeChange: (ThemeMode) -> Unit = {},
     onQueueBehaviorChange: (QueueBehavior) -> Unit = {},
     onWifiOnlySyncChange: (Boolean) -> Unit = {},
-    onAuthClick: () -> Unit = {},
+    onLoginClick: () -> Unit = {},
+    onSignInClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     var showServerDialog by remember { mutableStateOf(false) }
@@ -168,11 +176,42 @@ fun SettingsScreenContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             SettingsSection(title = "Account") {
-                SettingsRow(
-                    title = if (isLoggedIn) "Log out" else "Log in / Sign in",
-                    subtitle = if (isLoggedIn) "Connected to server" else "Not signed in",
-                    onClick = onAuthClick,
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                ) {
+                    Text(
+                        text = if (isLoggedIn) "Connected to server" else "Not signed in",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (isLoggedIn) {
+                        OutlinedButton(
+                            onClick = onLogoutClick,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Log out")
+                        }
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = onLoginClick,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Log in")
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            OutlinedButton(
+                                onClick = onSignInClick,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Sign in")
+                            }
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(88.dp))
@@ -396,6 +435,20 @@ fun SettingsScreenPreview() {
             queueBehavior = QueueBehavior.REPLACE,
             wifiOnlySync = true,
             isLoggedIn = false,
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun SettingsScreenLoggedInPreview() {
+    PremierKotlinAppTheme {
+        SettingsScreenContent(
+            serverAddress = SettingsPreferences.DEFAULT_SERVER_ADDRESS,
+            themeMode = ThemeMode.SYSTEM,
+            queueBehavior = QueueBehavior.REPLACE,
+            wifiOnlySync = true,
+            isLoggedIn = true,
         )
     }
 }

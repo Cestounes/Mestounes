@@ -67,7 +67,9 @@ fun MainScreen(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     isLoggedIn: Boolean = false,
     onThemeModeChange: (ThemeMode) -> Unit = {},
-    onAuthClick: () -> Unit = {},
+    onLoginClick: () -> Unit = {},
+    onSignInClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onStatsClick: () -> Unit = {},
     onSearchExecuted: (String) -> Unit = {},
@@ -79,13 +81,17 @@ fun MainScreen(
             themeMode = themeMode,
             isLoggedIn = isLoggedIn,
             onThemeModeChange = onThemeModeChange,
-            onAuthClick = onAuthClick,
+            onLoginClick = onLoginClick,
+            onSignInClick = onSignInClick,
+            onLogoutClick = onLogoutClick,
             onBack = { showSettingsScreen = false },
         )
     } else {
         MainScreenContent(
             isLoggedIn = isLoggedIn,
-            onAuthClick = onAuthClick,
+            onLoginClick = onLoginClick,
+            onSignInClick = onSignInClick,
+            onLogoutClick = onLogoutClick,
             onSettingsClick = {
                 showSettingsScreen = true
                 onSettingsClick()
@@ -119,7 +125,9 @@ fun MainScreen(
 @Composable
 fun MainScreenContent(
     isLoggedIn: Boolean = false,
-    onAuthClick: () -> Unit = {},
+    onLoginClick: () -> Unit = {},
+    onSignInClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onStatsClick: () -> Unit = {},
     onSearchExecuted: (String) -> Unit = {},
@@ -141,7 +149,9 @@ fun MainScreenContent(
             isLoggedIn = isLoggedIn,
             isSearchOpen = isSearchOpen,
             onSearchToggle = { isSearchOpen = !isSearchOpen },
-            onAuthClick = onAuthClick,
+            onLoginClick = onLoginClick,
+            onSignInClick = onSignInClick,
+            onLogoutClick = onLogoutClick,
             onSettingsClick = onSettingsClick,
             onStatsClick = onStatsClick,
             onAboutClick = { showAboutDialog = true },
@@ -202,7 +212,9 @@ fun MainTopBar(
     isLoggedIn: Boolean,
     isSearchOpen: Boolean,
     onSearchToggle: () -> Unit,
-    onAuthClick: () -> Unit,
+    onLoginClick: () -> Unit,
+    onSignInClick: () -> Unit,
+    onLogoutClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onStatsClick: () -> Unit,
     onAboutClick: () -> Unit,
@@ -247,13 +259,30 @@ fun MainTopBar(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(if (isLoggedIn) "Disconnect" else "Log In / Sign In") },
-                        onClick = {
-                            menuExpanded = false
-                            onAuthClick()
-                        }
-                    )
+                    if (isLoggedIn) {
+                        DropdownMenuItem(
+                            text = { Text("Log Out") },
+                            onClick = {
+                                menuExpanded = false
+                                onLogoutClick()
+                            }
+                        )
+                    } else {
+                        DropdownMenuItem(
+                            text = { Text("Log In") },
+                            onClick = {
+                                menuExpanded = false
+                                onLoginClick()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Sign In") },
+                            onClick = {
+                                menuExpanded = false
+                                onSignInClick()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Settings") },
                         onClick = {
