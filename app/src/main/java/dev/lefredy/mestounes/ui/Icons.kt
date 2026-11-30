@@ -47,4 +47,6 @@ object Icons {
         Icon(painterResource(R.drawable.close_24px), description, modifier, tint)
     @Composable fun Check(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, description: String = "Selected") =
         Icon(painterResource(R.drawable.check_24px), description, modifier, tint)
+    @Composable fun ArrowBack(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, description: String = "Back") =
+        Icon(painterResource(R.drawable.arrow_back_24px), description, modifier, tint)
 }

@@ -1,0 +1,273 @@
+package dev.lefredy.mestounes.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import dev.lefredy.mestounes.storage.QueueBehavior
+import dev.lefredy.mestounes.storage.SettingsPreferences
+import dev.lefredy.mestounes.storage.ThemeMode
+import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+
+@Composable
+fun SettingsScreen(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    isLoggedIn: Boolean = false,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
+    onAuthClick: () -> Unit = {},
+    onBack: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val preferences = remember(context) { SettingsPreferences(context) }
+
+    var serverAddress by remember { mutableStateOf(preferences.getServerAddress()) }
+    var queueBehavior by remember { mutableStateOf(preferences.getQueueBehavior()) }
+    var wifiOnlySync by remember { mutableStateOf(preferences.isWifiOnlySync()) }
+
+    SettingsScreenContent(
+        serverAddress = serverAddress,
+        themeMode = themeMode,
+        queueBehavior = queueBehavior,
+        wifiOnlySync = wifiOnlySync,
+        isLoggedIn = isLoggedIn,
+        onServerAddressChange = {
+            serverAddress = it
+            preferences.setServerAddress(it)
+        },
+        onThemeModeChange = {
+            preferences.setThemeMode(it)
+            onThemeModeChange(it)
+        },
+        onQueueBehaviorChange = {
+            queueBehavior = it
+            preferences.setQueueBehavior(it)
+        },
+        onWifiOnlySyncChange = {
+            wifiOnlySync = it
+            preferences.setWifiOnlySync(it)
+        },
+        onAuthClick = onAuthClick,
+        onBack = onBack,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreenContent(
+    serverAddress: String,
+    themeMode: ThemeMode,
+    queueBehavior: QueueBehavior,
+    wifiOnlySync: Boolean,
+    isLoggedIn: Boolean,
+    onServerAddressChange: (String) -> Unit = {},
+    onThemeModeChange: (ThemeMode) -> Unit = {},
+    onQueueBehaviorChange: (QueueBehavior) -> Unit = {},
+    onWifiOnlySyncChange: (Boolean) -> Unit = {},
+    onAuthClick: () -> Unit = {},
+    onBack: () -> Unit = {},
+) {
+    BackHandler(onBack = onBack)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        TopAppBar(
+            windowInsets = WindowInsets(0),
+            title = {
+                Text(
+                    text = "Settings",
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icons.ArrowBack()
+                }
+            },
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            SettingsSection(title = "Connection & Sync") {
+                SettingsRow(
+                    title = "Server address",
+                    subtitle = serverAddress,
+                    onClick = {},
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                SettingsSwitchRow(
+                    title = "Sync on Wi-Fi only",
+                    subtitle = "Avoid downloading tracks over mobile data",
+                    checked = wifiOnlySync,
+                    onCheckedChange = onWifiOnlySyncChange,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            SettingsSection(title = "Appearance & Playback") {
+                SettingsRow(
+                    title = "Theme",
+                    subtitle = themeMode.label,
+                    onClick = {},
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                SettingsRow(
+                    title = "Queue behavior",
+                    subtitle = queueBehavior.label,
+                    onClick = {},
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            SettingsSection(title = "Account") {
+                SettingsRow(
+                    title = if (isLoggedIn) "Log out" else "Log in / Sign in",
+                    subtitle = if (isLoggedIn) "Connected to server" else "Not signed in",
+                    onClick = onAuthClick,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(88.dp))
+        }
+    }
+}
+
+@Composable
+fun SettingsSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+fun SettingsRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+fun SettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun SettingsScreenPreview() {
+    PremierKotlinAppTheme {
+        SettingsScreenContent(
+            serverAddress = SettingsPreferences.DEFAULT_SERVER_ADDRESS,
+            themeMode = ThemeMode.SYSTEM,
+            queueBehavior = QueueBehavior.REPLACE,
+            wifiOnlySync = true,
+            isLoggedIn = false,
+        )
+    }
+}
