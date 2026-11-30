@@ -247,7 +247,7 @@ private fun SectionHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(16.dp, 6.dp, 20.dp, 6.dp)
     ) {
         Text(
             text = title,
@@ -296,8 +296,8 @@ private fun LazyColumnScrollbar(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .width(16.dp)
-            .padding(vertical = 4.dp, horizontal = 4.dp)
+            .width(24.dp)
+            .padding(4.dp, 4.dp, 4.dp, 80.dp)
             .onGloballyPositioned { coordinates ->
                 trackHeightPx = coordinates.size.height.toFloat()
             }
@@ -310,7 +310,7 @@ private fun LazyColumnScrollbar(
                     scope.launch { listState.scrollToItem(targetIndex) }
                 }
             },
-        contentAlignment = Alignment.TopCenter,
+        contentAlignment = Alignment.TopEnd,
     ) {
         if (trackHeightPx > 0f) {
             val thumbHeightPx = trackHeightPx * metrics.thumbFraction
@@ -320,9 +320,9 @@ private fun LazyColumnScrollbar(
             Box(
                 modifier = Modifier
                     .offset { IntOffset(x = 0, y = thumbOffsetPx.roundToInt()) }
-                    .width(6.dp)
+                    .width(16.dp)
                     .height(thumbHeightDp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
             )
         }

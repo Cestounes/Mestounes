@@ -52,7 +52,7 @@ fun TrackListItem(
         modifier = modifier
             .fillMaxWidth()
             .clickable{ onClick()}
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(12.dp, 8.dp, 20.dp, 8.dp)
     ) {
         Box(
             Modifier
