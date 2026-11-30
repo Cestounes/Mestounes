@@ -45,6 +45,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import dev.lefredy.mestounes.R
+import dev.lefredy.mestounes.storage.ThemeMode
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import kotlinx.coroutines.launch
 
@@ -63,37 +64,54 @@ enum class MainTab(val title: String) {
 fun MainScreen(
     navController: NavHostController,
     playerSheetProxy: PlayerSheetProxy,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
     isLoggedIn: Boolean = false,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
     onAuthClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onStatsClick: () -> Unit = {},
     onSearchExecuted: (String) -> Unit = {},
 ) {
-    MainScreenContent(
-        isLoggedIn = isLoggedIn,
-        onAuthClick = onAuthClick,
-        onSettingsClick = onSettingsClick,
-        onStatsClick = onStatsClick,
-        onSearchExecuted = onSearchExecuted,
-    ) { tab ->
-        when (tab) {
-            MainTab.Playlist -> TabPlaceholderView(tab.title) {
-                Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: Issue #9 - PlaylistList view
-            MainTab.Artists -> ArtistListView()
-            MainTab.Albums -> TabPlaceholderView(tab.title) {
-                Icons.Album(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: Issue #7 - AlbumList view
-            MainTab.Tracks -> TrackListScreen()
+    var showSettingsScreen by remember { mutableStateOf(false) }
 
-            MainTab.Genres -> GenreListView()
-            MainTab.Tags -> TabPlaceholderView(tab.title) {
-                Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: TagList view
-            // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
-            MainTab.Folders -> TabPlaceholderView(tab.title) {
-                Icons.Folder(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: Issue #14 - DirectoryList view
+    if (showSettingsScreen) {
+        SettingsScreen(
+            themeMode = themeMode,
+            isLoggedIn = isLoggedIn,
+            onThemeModeChange = onThemeModeChange,
+            onAuthClick = onAuthClick,
+            onBack = { showSettingsScreen = false },
+        )
+    } else {
+        MainScreenContent(
+            isLoggedIn = isLoggedIn,
+            onAuthClick = onAuthClick,
+            onSettingsClick = {
+                showSettingsScreen = true
+                onSettingsClick()
+            },
+            onStatsClick = onStatsClick,
+            onSearchExecuted = onSearchExecuted,
+        ) { tab ->
+            when (tab) {
+                MainTab.Playlist -> TabPlaceholderView(tab.title) {
+                    Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+                } // TODO: Issue #9 - PlaylistList view
+                MainTab.Artists -> ArtistListView()
+                MainTab.Albums -> TabPlaceholderView(tab.title) {
+                    Icons.Album(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+                } // TODO: Issue #7 - AlbumList view
+                MainTab.Tracks -> TrackListScreen()
+
+                MainTab.Genres -> GenreListView()
+                MainTab.Tags -> TabPlaceholderView(tab.title) {
+                    Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+                } // TODO: TagList view
+                // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
+                MainTab.Folders -> TabPlaceholderView(tab.title) {
+                    Icons.Folder(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+                } // TODO: Issue #14 - DirectoryList view
+            }
         }
     }
 }
