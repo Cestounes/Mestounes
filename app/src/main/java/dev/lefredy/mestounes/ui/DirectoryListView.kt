@@ -17,12 +17,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +61,8 @@ fun DirectoryListView(
 fun DirectoryListContent(
     directories: List<Directory>,
     onDirectoryClick: (Directory) -> Unit = {},
+    onPlayDirectory: (Directory) -> Unit = {},
+    onAddDirectoryToFavorites: (Directory) -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (directories.isEmpty()) {
@@ -70,6 +77,8 @@ fun DirectoryListContent(
                     DirectoryListItem(
                         directory = directory,
                         onClick = { onDirectoryClick(directory) },
+                        onPlay = { onPlayDirectory(directory) },
+                        onAddToFavorites = { onAddDirectoryToFavorites(directory) },
                     )
                 }
             }
@@ -103,7 +112,10 @@ private fun DirectoryListEmptyState() {
 fun DirectoryListItem(
     directory: Directory,
     onClick: () -> Unit,
+    onPlay: () -> Unit = {},
+    onAddToFavorites: () -> Unit = {},
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
     val displayPath = formatDirectoryPath(directory.directory)
     val trackCountText = if (directory.trackCount == 1) "1 track" else "${directory.trackCount} tracks"
 
@@ -145,6 +157,37 @@ fun DirectoryListItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
+        }
+
+        Box {
+            IconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icons.MoreVert(
+                    modifier = Modifier.size(20.dp),
+                    description = "Options for $displayPath",
+                )
+            }
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Play") },
+                    onClick = {
+                        menuExpanded = false
+                        onPlay()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Add to favorites") },
+                    onClick = {
+                        menuExpanded = false
+                        onAddToFavorites()
+                    },
+                )
+            }
         }
     }
 }
