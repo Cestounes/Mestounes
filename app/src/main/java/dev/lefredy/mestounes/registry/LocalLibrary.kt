@@ -154,4 +154,22 @@ class LocalLibrary private constructor(
         if (id == null || tracks == null) return
         libraryDatabase.playlistDao().replacePlaylistItems(id, tracks.mapIndexed { index, track -> PlaylistItem(id, track.path, index.toShort()) })
     }
+
+    // Sauvegarde une session d'écoute dans la base locale en attendant de pouvoir l'envoyer au serveur
+    suspend fun savePlaySession(playSession: PlaySession): Long {
+        return libraryDatabase.playSessionDao().insert(playSession.toPlaySessionEntity())
+    }
+
+    suspend fun getPlaySessions(): List<PlaySession> {
+        return libraryDatabase.playSessionDao().getAll().map(::PlaySession)
+    }
+
+    suspend fun deletePlaySession(playSession: PlaySession) {
+        if (playSession.id == null) return
+        libraryDatabase.playSessionDao().delete(playSession.toPlaySessionEntity())
+    }
+
+    suspend fun clearPlaySessions() {
+        libraryDatabase.playSessionDao().deleteAll()
+    }
 }
