@@ -73,29 +73,28 @@ fun TrackListScreen(
     }
 
     val mediaPlayer = remember { MediaPlayer.require() }
-    var currentTrack by remember { mutableStateOf(mediaPlayer.getCurrentTrack()) }
-
-    DisposableEffect(mediaPlayer) {
-        val listeners = Listeners()
-        listeners += mediaPlayer.onPlayerReady.add {
-            currentTrack = mediaPlayer.getCurrentTrack()
-        }
-        listeners += mediaPlayer.onMediaItemTransition.add {
-            currentTrack = mediaPlayer.getCurrentTrack()
-        }
-        onDispose(listeners::dispose)
-    }
+//    var currentTrack by remember { mutableStateOf(mediaPlayer.getCurrentTrack()) }
+//
+//    DisposableEffect(mediaPlayer) {
+//        val listeners = Listeners()
+//        listeners += mediaPlayer.onPlayerReady.add {
+//            currentTrack = mediaPlayer.getCurrentTrack()
+//        }
+//        listeners += mediaPlayer.onMediaItemTransition.add {
+//            currentTrack = mediaPlayer.getCurrentTrack()
+//        }
+//        onDispose(listeners::dispose)
+//    }
 
     val scope = rememberCoroutineScope()
     TrackListContent(
         tracks = tracks,
-        currentTrack = currentTrack,
+        currentTrack = mediaPlayer.currentTrack,
         onTrackClick = { clickedTrack, orderedTracks, origin ->
             scope.launch {
                 val startIndex = orderedTracks.indexOf(clickedTrack).coerceAtLeast(0)
                 mediaPlayer.loadQueue(orderedTracks, startIndex, 0L, origin)
                 mediaPlayer.executePlay()
-                currentTrack = clickedTrack
             }
         },
         modifier = modifier,
@@ -168,9 +167,10 @@ fun TrackListContent(
                             item(key = "Header_${section.header}") { SectionHeader(section.header) }
                         }
                         items(section.tracks, key = { it.path }) { track ->
+                            val itemPlaying = track == currentTrack
                             TrackListItem(
                                 track = track,
-                                isPlaying = track == currentTrack,
+                                isPlaying = itemPlaying,
                                 onClick = {
                                     onTrackClick(
                                         track,
