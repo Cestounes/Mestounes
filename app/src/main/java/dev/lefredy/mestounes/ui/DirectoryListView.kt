@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,6 +38,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Directory
 import dev.lefredy.mestounes.registry.LocalLibrary
+
+enum class DirectorySortOrder(val label: String) {
+    ASCENDING("A → Z"),
+    DESCENDING("Z → A"),
+}
 
 private fun formatDirectoryPath(path: String): String =
     path.trimEnd('/').ifBlank { "/" }
@@ -64,8 +70,31 @@ fun DirectoryListContent(
     onPlayDirectory: (Directory) -> Unit = {},
     onAddDirectoryToFavorites: (Directory) -> Unit = {},
 ) {
+    var sortOrder by remember { mutableStateOf(DirectorySortOrder.ASCENDING) }
+
+    val sortedDirectories = remember(directories, sortOrder) {
+        when (sortOrder) {
+            DirectorySortOrder.ASCENDING -> directories.sortedBy { formatDirectoryPath(it.directory).lowercase() }
+            DirectorySortOrder.DESCENDING -> directories.sortedByDescending { formatDirectoryPath(it.directory).lowercase() }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        if (directories.isEmpty()) {
+        if (sortedDirectories.isNotEmpty()) {
+            DirectoryListSortHeader(
+                folderCount = sortedDirectories.size,
+                sortOrder = sortOrder,
+                onToggleSort = {
+                    sortOrder = if (sortOrder == DirectorySortOrder.ASCENDING) {
+                        DirectorySortOrder.DESCENDING
+                    } else {
+                        DirectorySortOrder.ASCENDING
+                    }
+                },
+            )
+        }
+
+        if (sortedDirectories.isEmpty()) {
             DirectoryListEmptyState()
         } else {
             LazyColumn(
@@ -73,7 +102,7 @@ fun DirectoryListContent(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(directories, key = { it.directory }) { directory ->
+                items(sortedDirectories, key = { it.directory }) { directory ->
                     DirectoryListItem(
                         directory = directory,
                         onClick = { onDirectoryClick(directory) },
@@ -82,6 +111,30 @@ fun DirectoryListContent(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DirectoryListSortHeader(
+    folderCount: Int,
+    sortOrder: DirectorySortOrder,
+    onToggleSort: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (folderCount == 1) "1 folder" else "$folderCount folders",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onToggleSort) {
+            Text(text = "Sort: ${sortOrder.label}")
         }
     }
 }
