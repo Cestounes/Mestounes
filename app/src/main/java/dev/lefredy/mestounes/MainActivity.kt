@@ -28,6 +28,7 @@ import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.ui.MainView
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import dev.lefredy.mestounes.viewModel.LocalMusicViewModel
 
 class MainActivity : ComponentActivity() {
 
@@ -56,16 +57,9 @@ class MainActivity : ComponentActivity() {
     // Ouvre la fenêtre du téléphone pour demander l'autorisation et récupère la réponse de l'utilisateur
     private val requestAudioPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-            hasAudioPermission = isGranted
-            if (isGranted) {
-                showPermissionDialog = false
-                isPermanentlyDenied = false
-                if (!hasScannedOnStartup) {
-                    hasScannedOnStartup = true
-                    fileProvider?.onStartup()
-                }
-            } else {
-                // Vérifie si l'utilisateur a coché "Ne plus demander" (il faudra alors passer par les réglages)
+            updatePermissionState(isGranted)
+            if (!isGranted) {
+                // Vérifie si l'utilisateur a bloqué la demande pour de bon (il faudra alors passer par les réglages)
                 isPermanentlyDenied = !shouldShowRequestPermissionRationale(audioPermission)
                 showPermissionDialog = true
             }
@@ -76,6 +70,22 @@ class MainActivity : ComponentActivity() {
             this,
             audioPermission
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    // Si l'autorisation change, on efface l'ancienne liste vide et on lance la recherche des musiques si c'est accepté
+    private fun updatePermissionState(granted: Boolean) {
+        if (granted != hasAudioPermission) {
+            LocalMusicViewModel.require().cachedFolders.clear()
+            hasAudioPermission = granted
+        }
+        if (granted) {
+            showPermissionDialog = false
+            isPermanentlyDenied = false
+            if (!hasScannedOnStartup) {
+                hasScannedOnStartup = true
+                fileProvider?.onStartup()
+            }
+        }
     }
 
     // Ouvre directement la page de réglages de l'application sur le téléphone
@@ -108,13 +118,7 @@ class MainActivity : ComponentActivity() {
         fileProvider = FileProvider.require(applicationContext)
 
         // Au lancement de l'application, demande l'autorisation de lire les musiques si on ne l'a pas encore
-        hasAudioPermission = checkAudioPermission()
-        if (hasAudioPermission) {
-            if (!hasScannedOnStartup) {
-                hasScannedOnStartup = true
-                fileProvider?.onStartup()
-            }
-        } else {
+        if (!checkAudioPermission()) {
             requestAudioPermissionLauncher.launch(audioPermission)
         }
 
@@ -162,6 +166,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // Vérifie à nouveau l'autorisation quand l'utilisateur revient sur l'appli (par exemple après être allé dans les réglages)
+    override fun onResume() {
+        super.onResume()
+        updatePermissionState(checkAudioPermission())
     }
 
     override fun onStop() {
