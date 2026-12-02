@@ -39,10 +39,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Directory
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.ui.component.SelectionBar
+import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 
 enum class DirectorySortOrder(val label: String) {
     ASCENDING("A → Z"),
@@ -323,5 +325,37 @@ fun DirectoryListItem(
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DirectoryListPreview() {
+    val sampleDirectories = listOf(
+        Directory("", 3),
+        Directory("Rock/Pink Floyd/The Dark Side of the Moon/", 10),
+        Directory("Music/Electronic/Daft Punk/Random Access Memories (10th Anniversary Edition)/Disc 1/", 13),
+        Directory("Jazz/Miles Davis/Kind of Blue/", 5),
+        Directory("Soundtracks/", 1),
+    )
+    PremierKotlinAppTheme {
+        DirectoryListContent(directories = sampleDirectories)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DirectoryListSelectionPreview() {
+    val sampleDirectories = listOf(
+        Directory("Rock/Pink Floyd/The Dark Side of the Moon/", 10),
+        Directory("Music/Electronic/Daft Punk/Random Access Memories (10th Anniversary Edition)/Disc 1/", 13),
+        Directory("Jazz/Miles Davis/Kind of Blue/", 5),
+        Directory("Soundtracks/", 1),
+    )
+    PremierKotlinAppTheme {
+        DirectoryListContent(
+            directories = sampleDirectories,
+            initialSelected = setOf(sampleDirectories[0].directory, sampleDirectories[2].directory),
+        )
     }
 }
