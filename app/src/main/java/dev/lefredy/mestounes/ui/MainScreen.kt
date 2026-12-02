@@ -169,6 +169,7 @@ fun MainScreenContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
+            userScrollEnabled = false,
         ) { page ->
             tabContent(tabs[page])
         }
