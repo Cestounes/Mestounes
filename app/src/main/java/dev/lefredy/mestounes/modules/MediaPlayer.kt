@@ -4,14 +4,20 @@ import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import dev.lefredy.mestounes.core.MediaEndAction
+import dev.lefredy.mestounes.core.MediaStartAction
+import dev.lefredy.mestounes.core.PlaySession
 import dev.lefredy.mestounes.core.Track
+import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.utils.Event0
 import dev.lefredy.mestounes.utils.Event1
 import dev.lefredy.mestounes.utils.Event2
 import dev.lefredy.mestounes.utils.Event3
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MediaPlayer private constructor() {
@@ -25,6 +31,39 @@ class MediaPlayer private constructor() {
     // fingerprints format: mode@item:sort#count (i.e. TrackList@all:AlphaAsc#5281)
     // can create errors, but we overlook cuz it's fast af
     private var queueOrigin: String = "custom"
+
+    // Informations de la session d'écoute en cours
+    private var activeSessionTrack: String? = null
+    private var activeSessionStartMS: Long = 0L
+    private var activeSessionStartAction: MediaStartAction = MediaStartAction.PLAY
+    private var pendingStartAction: MediaStartAction = MediaStartAction.PLAY
+    private var pendingEndAction: MediaEndAction = MediaEndAction.PAUSE
+
+    private fun startPlaySession(trackPath: String, startMS: Long, action: MediaStartAction) {
+        activeSessionTrack = trackPath
+        activeSessionStartMS = startMS.coerceAtLeast(0L)
+        activeSessionStartAction = action
+    }
+
+    // Termine la session en cours et l'enregistre dans la base de données locale
+    private fun endPlaySession(stopMS: Long, action: MediaEndAction) {
+        val trackPath = activeSessionTrack ?: return
+        activeSessionTrack = null
+        val endMS = stopMS.coerceAtLeast(activeSessionStartMS)
+        val session = PlaySession(
+            track = trackPath,
+            startMS = activeSessionStartMS,
+            stopMS = endMS,
+            timestamp = System.currentTimeMillis(),
+            startAction = activeSessionStartAction,
+            stopAction = action,
+        )
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                LocalLibrary.require().savePlaySession(session)
+            } catch (_: Exception) {}
+        }
+    }
 
     val onPlayerReady = Event0()
     val onIsPlayingChanged = Event1<Boolean>()
@@ -78,6 +117,12 @@ class MediaPlayer private constructor() {
             }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 super.onPositionDiscontinuity(oldPosition, newPosition, reason)
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && activeSessionTrack != null) {
+                    endPlaySession(oldPosition.positionMs, MediaEndAction.SEEK)
+                    if (isPlaying()) {
+                        getCurrentTrack()?.path?.let { startPlaySession(it, newPosition.positionMs, MediaStartAction.SEEK) }
+                    }
+                }
                 onPositionDiscontinuity.call(oldPosition, newPosition, reason)
             }
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
@@ -86,17 +131,56 @@ class MediaPlayer private constructor() {
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 super.onMediaItemTransition(mediaItem, reason)
-                onMediaItemTransition.call(mediaItem?.localConfiguration?.tag as? Track)
+                val endAction = when (reason) {
+                    Player.MEDIA_ITEM_TRANSITION_REASON_AUTO -> MediaEndAction.COMPLETE
+                    Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED -> MediaEndAction.QUEUE_CHANGE
+                    else -> pendingEndAction
+                }
+                val startAction = when (reason) {
+                    Player.MEDIA_ITEM_TRANSITION_REASON_AUTO -> MediaStartAction.AUTO
+                    Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED -> MediaStartAction.QUEUE_CHANGE
+                    else -> pendingStartAction
+                }
+                if (activeSessionTrack != null) {
+                    val stopPosition = if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                        getCurrentDuration().coerceAtLeast(0L)
+                    } else {
+                        getCurrentPosition()
+                    }
+                    endPlaySession(stopPosition, endAction)
+                }
+                val nextTrack = mediaItem?.localConfiguration?.tag as? Track
+                if (isPlaying() && nextTrack != null) {
+                    startPlaySession(nextTrack.path, 0L, startAction)
+                }
+                onMediaItemTransition.call(nextTrack)
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 super.onIsPlayingChanged(isPlaying)
+                if (isPlaying) {
+                    if (activeSessionTrack == null) {
+                        getCurrentTrack()?.path?.let { startPlaySession(it, getCurrentPosition(), pendingStartAction) }
+                    }
+                } else {
+                    if (activeSessionTrack != null) {
+                        endPlaySession(getCurrentPosition(), pendingEndAction)
+                        pendingEndAction = MediaEndAction.PAUSE
+                    }
+                }
                 onIsPlayingChanged.call(isPlaying)
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                super.onPlaybackStateChanged(playbackState)
+                if (playbackState == Player.STATE_ENDED && activeSessionTrack != null) {
+                    endPlaySession(getCurrentDuration().coerceAtLeast(getCurrentPosition()), MediaEndAction.COMPLETE)
+                }
             }
         }
         _player.addListener(_listener)
         listener = _listener
         onPlayerReady.call()
         return {
+            endPlaySession(getCurrentPosition(), MediaEndAction.APP_CLOSE)
             purgeListeners()
             player?.removeListener(_listener)
             queueOrigin = "custom"
@@ -137,24 +221,30 @@ class MediaPlayer private constructor() {
     fun executePlay(): Int {
         Log.d("MediaPlayer", "executePlay - player: $player")
         val _player = player ?: return NOT_INITIALIZED
+        pendingStartAction = if (getCurrentPosition() > 0L) MediaStartAction.RESUME else MediaStartAction.PLAY
         _player.play()
         return OK
     }
     fun executePause(): Int {
         Log.d("MediaPlayer", "executePause - player: $player")
         val _player = player ?: return NOT_INITIALIZED
+        pendingEndAction = MediaEndAction.PAUSE
         _player.pause()
         return OK
     }
     fun executeNext(): Int {
         Log.d("MediaPlayer", "executeNext - player: $player")
         val _player = player ?: return NOT_INITIALIZED
+        pendingEndAction = MediaEndAction.NEXT
+        pendingStartAction = MediaStartAction.NEXT
         _player.seekToNext()
         return OK
     }
     fun executePrev(): Int {
         Log.d("MediaPlayer", "executePrev - player: $player")
         val _player = player ?: return NOT_INITIALIZED
+        pendingEndAction = MediaEndAction.PREVIOUS
+        pendingStartAction = MediaStartAction.PREVIOUS
         _player.seekToPrevious()
         return OK
     }
