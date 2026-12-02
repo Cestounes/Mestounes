@@ -1,7 +1,10 @@
 package dev.lefredy.mestounes.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Directory
 import dev.lefredy.mestounes.registry.LocalLibrary
+import dev.lefredy.mestounes.ui.component.SelectionBar
 
 enum class DirectorySortOrder(val label: String) {
     ASCENDING("A → Z"),
@@ -66,11 +71,18 @@ fun DirectoryListView(
 @Composable
 fun DirectoryListContent(
     directories: List<Directory>,
+    initialSelected: Set<String> = emptySet(),
     onDirectoryClick: (Directory) -> Unit = {},
     onPlayDirectory: (Directory) -> Unit = {},
     onAddDirectoryToFavorites: (Directory) -> Unit = {},
 ) {
     var sortOrder by remember { mutableStateOf(DirectorySortOrder.ASCENDING) }
+    var selectedPaths by remember { mutableStateOf(initialSelected) }
+    val isSelectionMode = selectedPaths.isNotEmpty()
+
+    BackHandler(enabled = isSelectionMode) {
+        selectedPaths = emptySet()
+    }
 
     val sortedDirectories = remember(directories, sortOrder) {
         when (sortOrder) {
@@ -79,8 +91,26 @@ fun DirectoryListContent(
         }
     }
 
+    fun toggleSelection(directory: Directory) {
+        val path = directory.directory
+        selectedPaths = if (path in selectedPaths) {
+            selectedPaths - path
+        } else {
+            selectedPaths + path
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        if (sortedDirectories.isNotEmpty()) {
+        AnimatedVisibility(visible = isSelectionMode) {
+            SelectionBar(
+                selectedCount = selectedPaths.size,
+                totalCount = sortedDirectories.size,
+                onClearSelection = { selectedPaths = emptySet() },
+                onSelectAll = { selectedPaths = sortedDirectories.map { it.directory }.toSet() },
+            )
+        }
+
+        if (!isSelectionMode && sortedDirectories.isNotEmpty()) {
             DirectoryListSortHeader(
                 folderCount = sortedDirectories.size,
                 sortOrder = sortOrder,
@@ -105,9 +135,16 @@ fun DirectoryListContent(
                 items(sortedDirectories, key = { it.directory }) { directory ->
                     DirectoryListItem(
                         directory = directory,
-                        onClick = { onDirectoryClick(directory) },
+                        isSelected = directory.directory in selectedPaths,
+                        isSelectionMode = isSelectionMode,
+                        onClick = {
+                            if (isSelectionMode) toggleSelection(directory)
+                            else onDirectoryClick(directory)
+                        },
+                        onLongClick = { toggleSelection(directory) },
                         onPlay = { onPlayDirectory(directory) },
                         onAddToFavorites = { onAddDirectoryToFavorites(directory) },
+                        onSelect = { toggleSelection(directory) },
                     )
                 }
             }
@@ -164,20 +201,37 @@ private fun DirectoryListEmptyState() {
 @Composable
 fun DirectoryListItem(
     directory: Directory,
+    isSelected: Boolean,
+    isSelectionMode: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onPlay: () -> Unit = {},
     onAddToFavorites: () -> Unit = {},
+    onSelect: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val displayPath = formatDirectoryPath(directory.directory)
     val trackCountText = if (directory.trackCount == 1) "1 track" else "${directory.trackCount} tracks"
+    val rowShape = RoundedCornerShape(12.dp)
+    val rowBackground = if (isSelected) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onClick)
+            .clip(rowShape)
+            .background(rowBackground)
+            .let {
+                if (isSelected) it.border(2.dp, MaterialTheme.colorScheme.primary, rowShape)
+                else it
+            }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -185,13 +239,31 @@ fun DirectoryListItem(
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(
+                    if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            Icons.Folder(
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icons.Check(
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            } else {
+                Icons.Folder(
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -212,34 +284,43 @@ fun DirectoryListItem(
             )
         }
 
-        Box {
-            IconButton(
-                onClick = { menuExpanded = true },
-                modifier = Modifier.size(36.dp),
-            ) {
-                Icons.MoreVert(
-                    modifier = Modifier.size(20.dp),
-                    description = "Options for $displayPath",
-                )
-            }
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Play") },
-                    onClick = {
-                        menuExpanded = false
-                        onPlay()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("Add to favorites") },
-                    onClick = {
-                        menuExpanded = false
-                        onAddToFavorites()
-                    },
-                )
+        if (!isSelectionMode) {
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icons.MoreVert(
+                        modifier = Modifier.size(20.dp),
+                        description = "Options for $displayPath",
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Play") },
+                        onClick = {
+                            menuExpanded = false
+                            onPlay()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to favorites") },
+                        onClick = {
+                            menuExpanded = false
+                            onAddToFavorites()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Select") },
+                        onClick = {
+                            menuExpanded = false
+                            onSelect()
+                        },
+                    )
+                }
             }
         }
     }
