@@ -59,12 +59,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.lefredy.mestounes.core.Track
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.lefredy.mestounes.modules.MediaPlayer
+import dev.lefredy.mestounes.ui.component.PlayerPrimaryButtons
+import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.utils.Listeners
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -93,15 +96,14 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
 
     val mediaPlayer = remember { MediaPlayer.require() }
 
-    var isPlaying by remember { mutableStateOf(mediaPlayer.isPlaying()) }
-    DisposableEffect(mediaPlayer) {
-        val listeners = Listeners()
-        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
-            isPlaying = playing
-        }
-        onDispose(listeners::dispose)
-    }
-
+//    var isPlaying by remember { mutableStateOf(mediaPlayer.isMediaPlaying()) }
+//    DisposableEffect(LocalLifecycleOwner.current) {
+//        val listeners = Listeners()
+//        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
+//            isPlaying = playing
+//        }
+//        onDispose(listeners::dispose)
+//    }
 
     val localWindowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
@@ -157,9 +159,6 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
                     scope.launch { scaffoldState.bottomSheetState.partialExpand() }
                 }
 
-//                maxHeight
-//                maxWidth
-
                 // Mini Player
                 MiniPlayer(scope, miniPlayerHeight, scaffoldState, 8.dp, ::sheetAnimationAxis)
 
@@ -180,17 +179,20 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
                             translationY = -offsetDp
                         }
                 ) {
-                    var currentTrack by remember { mutableStateOf<Track?>(null) }
-                    DisposableEffect(mediaPlayer) {
-                        val listeners = Listeners()
-                        listeners += mediaPlayer.onMediaMetadataChanged.add {
-                            currentTrack = mediaPlayer.getCurrentTrack()
-                        }
-                        listeners += mediaPlayer.onPlayerReady.add {
-                            currentTrack = mediaPlayer.getCurrentTrack()
-                        }
-                        onDispose(listeners::dispose)
-                    }
+//                    var currentTrack by remember { mutableStateOf(mediaPlayer.getCurrentTrack()) }
+//                    DisposableEffect(LocalLifecycleOwner.current) {
+//                        val listeners = Listeners()
+//                        listeners += mediaPlayer.onMediaMetadataChanged.add {
+//                            currentTrack = mediaPlayer.getCurrentTrack()
+//                        }
+//                        listeners += mediaPlayer.onPlayerReady.add {
+//                            currentTrack = mediaPlayer.getCurrentTrack()
+//                        }
+//                        listeners += mediaPlayer.onMediaItemTransition.add { new ->
+//                            currentTrack = new
+//                        }
+//                        onDispose(listeners::dispose)
+//                    }
 
                     Column(
                         modifier = Modifier
@@ -200,49 +202,33 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            currentTrack?.title ?: "no song playing",
+                            mediaPlayer.currentTrack?.title ?: "no song playing",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 18.sp,
+                            fontSize = 20.sp,
                             softWrap = true,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
                         )
-                        Text(
-                            currentTrack?.artistsString() ?: "unknown artist",
+                        if (mediaPlayer.currentTrack != null) Text(
+                            mediaPlayer.currentTrack?.artistsString() ?: "unknown artist", // should not use artistsString in the future
                             softWrap = true,
-                            fontSize = 14.sp,
                             overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.primary
-                        )
+                        ) // TODO: navigate to said artist view upon pressing this text
                         Button(onClick = {
                             scope.launch { scaffoldState.bottomSheetState.partialExpand() }
                         }) {
                             Text("Collapse Player")
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            val size = Modifier.size(48.dp)
-                            IconButton(
-                                onClick = {mediaPlayer.executePrev()},
-                                modifier = Modifier.weight(1f),
-                                content = { Icons.SkipPrevious(size) }
-                            )
-                            IconButton(
-                                onClick = {
-                                    if (isPlaying) mediaPlayer.executePause()
-                                    else mediaPlayer.executePlay()
-                                },
-                                modifier = Modifier.weight(2f),
-                                content = { if (isPlaying) Icons.Pause(size) else Icons.Play(size) }
-                            )
-                            IconButton(
-                                onClick = {mediaPlayer.executeNext()},
-                                modifier = Modifier.weight(1f),
-                                content = { Icons.SkipNext(size) }
-                            )
-                        }
-                        PlaybackSlider(::isPlayerOpen)
+                        if (mediaPlayer.currentTrack != null) PlaybackSlider(::isPlayerOpen)
+                        if (mediaPlayer.currentTrack != null) PlayerPrimaryButtons(
+                            mediaPlayer.willPlay,
+                            mediaPlayer.willPlay && !mediaPlayer.isPlaying,
+                            mediaPlayer::executePrev,
+                            mediaPlayer::executeTogglePlay,
+                            mediaPlayer::executeNext,
+                            Modifier.fillMaxWidth().padding(24.dp, 0.dp)
+                        )
                     }
                 }
             }
@@ -276,27 +262,27 @@ fun MiniPlayer(
 
     val mediaPlayer = remember { MediaPlayer.require() }
 
-    var isPlaying by remember { mutableStateOf(mediaPlayer.isPlaying()) }
-    DisposableEffect(mediaPlayer) {
-        val listeners = Listeners()
-        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
-            isPlaying = playing
-        }
-        onDispose(listeners::dispose)
-    }
+//    var isPlaying by remember { mutableStateOf(mediaPlayer.isMediaPlaying()) }
+//    DisposableEffect(LocalLifecycleOwner.current) {
+//        val listeners = Listeners()
+//        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
+//            isPlaying = playing
+//        }
+//        onDispose(listeners::dispose)
+//    }
 
-    var currentTrack by remember { mutableStateOf<Track?>(null) }
-    DisposableEffect(mediaPlayer) {
-        val listeners = Listeners()
-        listeners += mediaPlayer.onMediaItemTransition.add {
-            Log.d("PlayerScreen", "${mediaPlayer.getCurrentTrack()}")
-            currentTrack = mediaPlayer.getCurrentTrack()
-        }
-        listeners += mediaPlayer.onPlayerReady.add {
-            currentTrack = mediaPlayer.getCurrentTrack()
-        }
-        onDispose(listeners::dispose)
-    }
+//    var currentTrack by remember { mutableStateOf(mediaPlayer.getCurrentTrack()) }
+//    DisposableEffect(LocalLifecycleOwner.current) {
+//        val listeners = Listeners()
+//        listeners += mediaPlayer.onMediaItemTransition.add {
+//            Log.d("PlayerScreen", "${mediaPlayer.getCurrentTrack()}")
+//            currentTrack = mediaPlayer.getCurrentTrack()
+//        }
+//        listeners += mediaPlayer.onPlayerReady.add {
+//            currentTrack = mediaPlayer.getCurrentTrack()
+//        }
+//        onDispose(listeners::dispose)
+//    }
 
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -334,9 +320,9 @@ fun MiniPlayer(
         Box(
             modifier = Modifier.weight(1f, fill = true)
         ) {
-            Column() {
+            Column {
                 Text(
-                    currentTrack?.title ?: "no song playing",
+                    mediaPlayer.currentTrack?.title ?: "no song playing",
                     modifier = Modifier.basicMarquee(
                         iterations = Int.MAX_VALUE,
                         initialDelayMillis = 3000,
@@ -349,7 +335,7 @@ fun MiniPlayer(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    currentTrack?.artistsString() ?: "unknown artist",
+                    mediaPlayer.currentTrack?.artistsString() ?: "unknown artist",
                     softWrap = false,
                     fontSize = 14.sp,
                     overflow = TextOverflow.Ellipsis,
@@ -357,7 +343,7 @@ fun MiniPlayer(
                 )
             }
         }
-        Row() {
+        if (mediaPlayer.currentTrack != null) Row {
             val size = Modifier.size(iconSize)
             IconButton(
                 enabled = 0.9f < sheetAnimationAxis(),
@@ -368,9 +354,9 @@ fun MiniPlayer(
             IconButton(
                 enabled = 0.9f < sheetAnimationAxis(),
                 modifier = size,
-                onClick = { if (isPlaying) mediaPlayer.executePause() else mediaPlayer.executePlay() },
+                onClick = { if (mediaPlayer.isPlaying) mediaPlayer.executePause() else mediaPlayer.executePlay() },
                 content = {
-                    if (isPlaying) Icons.Pause(size)
+                    if (mediaPlayer.isPlaying) Icons.Pause(size)
                     else Icons.Play(size)
                 }
             )
@@ -411,7 +397,7 @@ fun PlaybackSlider(isPlayerOpen: () -> Boolean) {
     var mediaCurrentPosition by remember { mutableLongStateOf(mediaPlayer.getCurrentPosition()) }
 
     // Update current position periodically while playing
-    LaunchedEffect(mediaPlayer) {
+    LaunchedEffect(LocalLifecycleOwner.current) {
         while (true) {
 //            Log.d("MainActivity", "effect iteration (${isPlayerOpen()})")
             if (!isSeeking && isPlayerOpen()) {
@@ -422,12 +408,23 @@ fun PlaybackSlider(isPlayerOpen: () -> Boolean) {
             delay(100L.milliseconds) // Update every half second
         }
     }
+
+//    var isPlaying by remember { mutableStateOf(mediaPlayer.isMediaPlaying()) }
+//    DisposableEffect(mediaPlayer.player) {
+//        val listeners = Listeners()
+//        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
+//            isPlaying = playing
+//        }
+//        onDispose(listeners::dispose)
+//    }
+
     Column (
         modifier = Modifier
             .padding(24.dp)
     ) {
         InteractiveWavySlider(
             value = currentPosition,
+            enabled = mediaPlayer.willPlay,
             onValueChange = { newValue ->
                 isSeeking = true
                 currentPosition = newValue
@@ -496,9 +493,9 @@ fun InteractiveWavySlider(
             modifier = Modifier.fillMaxWidth().height(12.dp),
             wavelength = 40.dp,
             stopSize = 0.dp,
-            amplitude = { 1f },
+            amplitude = { prg -> (if (0.05f < prg && prg < 0.95f) 1f else 0f) * (if (enabled) 1f else 0f) },
             gapSize = 0.dp,
-            waveSpeed = 16.dp,
+            waveSpeed = 18.dp,
             stroke = Stroke(6 * LocalDensity.current.density, cap = StrokeCap.Round),
             trackStroke = Stroke(6 * LocalDensity.current.density, cap = StrokeCap.Round)
         )

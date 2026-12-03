@@ -1,6 +1,9 @@
 package dev.lefredy.mestounes.modules
 
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -22,7 +25,8 @@ import kotlinx.coroutines.withContext
 
 class MediaPlayer private constructor() {
 
-    private var player: Player? = null
+    var player: Player? = null
+        private set
     private var listener: Player.Listener? = null
 
     // fingerprint of the origin of the current queue
@@ -113,6 +117,7 @@ class MediaPlayer private constructor() {
         val _listener = object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 super.onPlayWhenReadyChanged(playWhenReady, reason)
+                willPlay = playWhenReady
                 onPlayWhenReadyChanged.call(playWhenReady, reason)
             }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
@@ -153,13 +158,15 @@ class MediaPlayer private constructor() {
                 if (isPlaying() && nextTrack != null) {
                     startPlaySession(nextTrack.path, 0L, startAction)
                 }
-                onMediaItemTransition.call(nextTrack)
+                currentTrack = mediaItem?.localConfiguration?.tag as? Track
+                onMediaItemTransition.call(mediaItem?.localConfiguration?.tag as? Track)
             }
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                super.onIsPlayingChanged(isPlaying)
-                if (isPlaying) {
+            override fun onIsPlayingChanged(_isPlaying: Boolean) {
+                super.onIsPlayingChanged(_isPlaying)
+                isPlaying = _isPlaying
+                if (_isPlaying) {
                     if (activeSessionTrack == null) {
-                        getCurrentTrack()?.path?.let { startPlaySession(it, getCurrentPosition(), pendingStartAction) }
+                        (player?.currentMediaItem?.localConfiguration?.tag as? Track)?.path?.let { startPlaySession(it, getCurrentPosition(), pendingStartAction) }
                     }
                 } else {
                     if (activeSessionTrack != null) {
@@ -167,7 +174,7 @@ class MediaPlayer private constructor() {
                         pendingEndAction = MediaEndAction.PAUSE
                     }
                 }
-                onIsPlayingChanged.call(isPlaying)
+                onIsPlayingChanged.call(_isPlaying)
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 super.onPlaybackStateChanged(playbackState)
@@ -254,14 +261,28 @@ class MediaPlayer private constructor() {
         _player.seekTo(position)
         return OK
     }
+    fun executeTogglePlay(): Int {
+        Log.d("MediaPlayer", "executeTogglePlay - player: $player")
+        val _player = player ?: return NOT_INITIALIZED
+        _player.playWhenReady = !_player.playWhenReady
+        return OK
+    }
 
-    fun getCurrentDuration() = player?.duration ?: 0L
+    fun getCurrentDuration() = player?.duration ?: 0L // on demand
 
-    fun getCurrentPosition() = player?.currentPosition ?: 0L
+    fun getCurrentPosition() = player?.currentPosition ?: 0L // on demand
 
-    fun getCurrentTrack(): Track? = player?.currentMediaItem?.localConfiguration?.tag as? Track
+    // @Deprecated("Use built-in mutable state 'currentTrack' instead") fun getCurrentTrack(): Track? = player?.currentMediaItem?.localConfiguration?.tag as? Track
 
-    fun isPlayWhenReady() = player?.playWhenReady ?: false
+    var currentTrack by mutableStateOf<Track?>(null)
+        private set
+    var isPlaying by mutableStateOf(false)
+        private set
+    var willPlay by mutableStateOf(false)
+        private set
 
-    fun isPlaying() = player?.isPlaying ?: false
+
+    // @Deprecated("Use built-in mutable state 'willPlay' instead") fun isPlayWhenReady() = player?.playWhenReady ?: false
+
+    // @Deprecated("Use built-in mutable state 'isPlaying' instead") fun isMediaPlaying() = player?.isPlaying ?: false
 }

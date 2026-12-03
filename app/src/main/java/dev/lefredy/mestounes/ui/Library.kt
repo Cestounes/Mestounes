@@ -1,23 +1,22 @@
 package dev.lefredy.mestounes.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import java.io.File
 import android.net.Uri
+import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.EaseInElastic
 import androidx.compose.animation.core.EaseOutElastic
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +47,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.utils.Listeners
 import dev.lefredy.mestounes.viewModel.LocalMusicViewModel
 import dev.lefredy.mestounes.viewModel.PlayerViewModel
@@ -110,8 +109,20 @@ object LocalFolderTab {
 
 
 
+// Vérifie si l'application a le droit de lire les musiques selon la version du téléphone
+private fun hasAudioPermission(context: Context): Boolean {
+    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+}
+
+// Empêche de fouiller les dossiers sans autorisation et évite que l'application plante si le dossier est bloqué
 fun folderWalker(context: Context, folder: File, folderList: MutableList<String>, fileList: MutableList<String>) {
-    val folderContent = folder.listFiles()!!.toList()
+    if (!hasAudioPermission(context)) return
+    val folderContent = folder.listFiles()?.toList() ?: return
     for (item in folderContent) {
         if (item.isDirectory) {
             folderList.add(item.path)
@@ -316,17 +327,20 @@ fun LocalFolderTabScreen(
 
         composable<LocalFolderTab.Folder> { backStateEntry ->
             val folderArgs: LocalFolderTab.Folder = backStateEntry.toRoute()
+            val context = LocalContext.current
+            val permissionGranted = hasAudioPermission(context)
             var scannedFolder by remember { mutableStateOf(false) }
             val folders = remember { mutableStateListOf<String>() }
             val musics = remember { mutableStateListOf<String>() }
 
-            if (!scannedFolder) {
+            // On cherche et on garde en mémoire les musiques du dossier seulement si l'utilisateur a donné son accord
+            if (permissionGranted && !scannedFolder) {
                 if (folderArgs.folder in localMusicViewModel.cachedFolders.keys) {
                     folders.addAll(localMusicViewModel.cachedFolders[folderArgs.folder]!!.folders)
                     musics.addAll(localMusicViewModel.cachedFolders[folderArgs.folder]!!.musics)
                 } else {
                     folderWalker(
-                        LocalContext.current,
+                        context,
                         File(folderArgs.folder),
                         folders,
                         musics
