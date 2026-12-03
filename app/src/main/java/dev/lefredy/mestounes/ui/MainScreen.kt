@@ -132,7 +132,7 @@ fun MainScreenContent(
     tabContent: @Composable (MainTab) -> Unit,
 ) {
     val tabs = MainTab.entries
-    val pagerState = rememberPagerState(initialPage = 0) { tabs.size }
+    val pagerState = rememberPagerState(initialPage = 3) { tabs.size }
     val scope = rememberCoroutineScope()
 
     var isSearchOpen by remember { mutableStateOf(false) }
