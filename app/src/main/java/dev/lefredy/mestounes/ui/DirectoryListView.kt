@@ -51,8 +51,19 @@ enum class DirectorySortOrder(val label: String) {
     DESCENDING("Z → A"),
 }
 
-private fun formatDirectoryPath(path: String): String =
-    path.trimEnd('/').ifBlank { "/" }
+private fun isSafeDirectoryPath(rawPath: String): Boolean {
+    if (rawPath.any { it == '\u0000' || Character.isISOControl(it) }) return false
+    return rawPath.replace('\\', '/').split('/').none { it == ".." }
+}
+
+private fun sanitizeDirectoryPath(rawPath: String): String {
+    val cleaned = rawPath.filterNot { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() }
+    val normalized = cleaned.replace('\\', '/')
+        .split('/')
+        .filter { it.isNotBlank() && it != "." && it != ".." }
+        .joinToString("/")
+    return normalized.ifEmpty { "/" }
+}
 
 @Composable
 fun DirectoryListView(
@@ -88,8 +99,8 @@ fun DirectoryListContent(
 
     val sortedDirectories = remember(directories, sortOrder) {
         when (sortOrder) {
-            DirectorySortOrder.ASCENDING -> directories.sortedBy { formatDirectoryPath(it.directory).lowercase() }
-            DirectorySortOrder.DESCENDING -> directories.sortedByDescending { formatDirectoryPath(it.directory).lowercase() }
+            DirectorySortOrder.ASCENDING -> directories.sortedBy { sanitizeDirectoryPath(it.directory).lowercase() }
+            DirectorySortOrder.DESCENDING -> directories.sortedByDescending { sanitizeDirectoryPath(it.directory).lowercase() }
         }
     }
 
@@ -141,11 +152,15 @@ fun DirectoryListContent(
                         isSelectionMode = isSelectionMode,
                         onClick = {
                             if (isSelectionMode) toggleSelection(directory)
-                            else onDirectoryClick(directory)
+                            else if (isSafeDirectoryPath(directory.directory)) onDirectoryClick(directory)
                         },
                         onLongClick = { toggleSelection(directory) },
-                        onPlay = { onPlayDirectory(directory) },
-                        onAddToFavorites = { onAddDirectoryToFavorites(directory) },
+                        onPlay = {
+                            if (isSafeDirectoryPath(directory.directory)) onPlayDirectory(directory)
+                        },
+                        onAddToFavorites = {
+                            if (isSafeDirectoryPath(directory.directory)) onAddDirectoryToFavorites(directory)
+                        },
                         onSelect = { toggleSelection(directory) },
                     )
                 }
@@ -212,7 +227,7 @@ fun DirectoryListItem(
     onSelect: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val displayPath = formatDirectoryPath(directory.directory)
+    val displayPath = sanitizeDirectoryPath(directory.directory)
     val trackCountText = if (directory.trackCount == 1) "1 track" else "${directory.trackCount} tracks"
     val rowShape = RoundedCornerShape(12.dp)
     val rowBackground = if (isSelected) {
