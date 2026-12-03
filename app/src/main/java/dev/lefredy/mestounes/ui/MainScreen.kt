@@ -49,6 +49,7 @@ import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.storage.ThemeMode
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import kotlinx.coroutines.launch
+import androidx.navigation.NavDestination.Companion.hasRoute
 
 enum class MainTab(val title: String) {
     // Discovery("Discovery"), // Skipped for now (Issue #5)
@@ -109,7 +110,15 @@ fun MainScreen(
                 } // TODO: Issue #7 - AlbumList view
                 MainTab.Tracks -> TrackListScreen()
 
-                MainTab.Genres -> GenreListView()
+                MainTab.Genres -> GenreListView(
+                    onGenreClick = { genre ->
+                        if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                            navController.navigate(GenreRoute(genre.name)) {
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+                )
                 MainTab.Tags -> TabPlaceholderView(tab.title) {
                     Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
                 } // TODO: TagList view

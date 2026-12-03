@@ -1,9 +1,8 @@
 package dev.lefredy.mestounes.ui
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -17,10 +16,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import dev.lefredy.mestounes.storage.SettingsPreferences
-import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import dev.lefredy.mestounes.storage.SettingsPreferences
 import dev.lefredy.mestounes.ui.icons.Icons
+import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import kotlinx.serialization.Serializable
+
+@Serializable
+object MainRoute
+
+@Serializable
+data class GenreRoute(val genreName: String)
 
 @Composable
 fun MainView() {
@@ -32,22 +41,34 @@ fun MainView() {
     PremierKotlinAppTheme(themeMode = currentThemeMode) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
             PlayerScreen(screenPaddingValues = innerPadding) { playerSheetProxy ->
-                Box {
-                    MainScreen(
-                        navController = navController,
-                        playerSheetProxy = playerSheetProxy,
-                        themeMode = currentThemeMode,
-                        onThemeModeChange = { newMode ->
-                            currentThemeMode = newMode
-                            preferences.setThemeMode(newMode)
-                        },
-                    )
+                NavHost(navController = navController, startDestination = MainRoute) {
+                    composable<MainRoute> {
+                        MainScreen(
+                            navController = navController,
+                            playerSheetProxy = playerSheetProxy,
+                            themeMode = currentThemeMode,
+                            onThemeModeChange = { newMode ->
+                                currentThemeMode = newMode
+                                preferences.setThemeMode(newMode)
+                            },
+                        )
+                    }
+                    composable<GenreRoute> { backStackEntry ->
+                        val route = backStackEntry.toRoute<GenreRoute>()
+                        GenreView(
+                            genreName = route.genreName,
+                            onBack = {
+                                if (navController.previousBackStackEntry != null) {
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
     }
 }
-
 
 @Composable
 fun SearchInputBar(
@@ -67,16 +88,12 @@ fun SearchInputBar(
     OutlinedTextField(
         value = searchQuery,
         onValueChange = { searchQuery = it },
-        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp),
         label = {
             Text(label)
         },
-//        leadingIcon = {
-//            Icon(
-//                painter = painterResource(R.drawable.search_24px),
-//                contentDescription = "Search Icon"
-//            )
-//        },
         trailingIcon = {
             // Clickable search button icon on the right side of the text input
             IconButton(onClick = executeSearch) {
@@ -92,10 +109,3 @@ fun SearchInputBar(
         singleLine = true
     )
 }
-
-//@Preview(showBackground = true)
-//@Composable
-//fun MainViewPreview() {
-//    val ui = MainView()
-//    ui.Compose()
-//}
