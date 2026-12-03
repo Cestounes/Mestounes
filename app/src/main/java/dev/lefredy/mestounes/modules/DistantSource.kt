@@ -21,6 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
+import android.util.Log
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DistantSource private constructor(val context: Context) {
@@ -97,7 +98,11 @@ class DistantSource private constructor(val context: Context) {
 
     fun onStartup() {
         if (!isOnWifi()) return
-        ContextCompat.startForegroundService(context, Intent(context, DistantSourceService::class.java))
+        try {
+            ContextCompat.startForegroundService(context, Intent(context, DistantSourceService::class.java))
+        } catch (e: Exception) {
+            Log.w("DistantSource", "Could not start DistantSourceService: ${e.message}")
+        }
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -106,78 +111,98 @@ class DistantSource private constructor(val context: Context) {
         if (!isOnWifi()) return null
         val since = lastUpdate
         val syncStartedAt = System.currentTimeMillis()
+        val musicRoot = File("/storage/emulated/0/Music")
+        val rootPrefix = musicRoot.canonicalPath + File.separator
 
-        val trackDtos: List<TrackDto>
-        val playlistDtos: List<PlaylistDto>
         try {
-            trackDtos = json.decodeFromString(httpGet("$baseUrl/api/v1/library/track?updatedSince=$since"))
-            playlistDtos = json.decodeFromString(httpGet("$baseUrl/api/v1/library/playlist?updatedSince=$since"))
+            // 1. Fetch & validate before touching files or DB
+            val trackDtos: List<TrackDto> =
+                json.decodeFromString(httpGet("$baseUrl/api/v1/library/track?updatedSince=$since"))
+            val playlistDtos: List<PlaylistDto> =
+                json.decodeFromString(httpGet("$baseUrl/api/v1/library/playlist?updatedSince=$since"))
+
+            trackDtos.forEach {
+                val rel = it.path.trimStart('/')
+                require(rel.isNotBlank() && File(musicRoot, rel).canonicalPath.startsWith(rootPrefix))
+                if (!it.deleted) UUID.fromString(it.id)
+            }
+            playlistDtos.forEach {
+                UUID.fromString(it.id)
+                if (!it.deleted) it.tracks.forEach(UUID::fromString)
+            }
+
+            // 2. Apply tracks
+            val library = LocalLibrary.require(context)
+            for (dto in trackDtos) {
+                val relativePath = dto.path.trimStart('/')
+                val file = File(musicRoot, relativePath)
+                if (file.exists()) file.delete()
+
+                if (dto.deleted) {
+                    library.getTrackRaw(relativePath)?.let { library.deleteTrack(it) }
+                } else {
+                    val cleanArtists =
+                        dto.artists.map(String::trim).filter(String::isNotBlank).ifEmpty { listOf("Unknown") }
+                    val track = Track(
+                        TrackEntity(
+                            path = relativePath,
+                            trackId = UUID.fromString(dto.id),
+                            title = dto.title,
+                            mediaLength = dto.length,
+                            album = dto.album ?: "Unknown",
+                            albumArtist = dto.albumArtist ?: cleanArtists.first(),
+                            composer = dto.composer,
+                            date = dto.date?.take(4)?.toIntOrNull(),
+                            trackNumber = dto.trackNumber ?: 0,
+                            discNumber = dto.discNumber ?: 0,
+                            comment = dto.comment ?: ""
+                        )
+                    ).apply {
+                        artists = cleanArtists.map(::Artist).toMutableList()
+                        genres = dto.genres.map { it.lowercase().trim() }.filter(String::isNotBlank)
+                            .map { Genre(it, null) }.toMutableSet()
+                    }
+                    library.saveTrack(track)
+                }
+            }
+
+            // 3. Apply playlists
+            val tracksById = library.getTracks().filter { it.trackId != null }.associateBy { it.trackId!! }
+            val existingByRef = library.getPlaylistsWithDeleted()
+                .filter { it.playlistRef != null }
+                .associateBy { it.playlistRef }
+
+            for (dto in playlistDtos) {
+                val ref = UUID.fromString(dto.id)
+                val existing = existingByRef[ref]
+                if (existing?.owned == true) continue
+
+                if (dto.deleted) {
+                    if (existing != null) library.deletePlaylist(existing)
+                } else {
+                    val playlist = Playlist(
+                        PlaylistEntity(
+                            id = existing?.id,
+                            name = dto.name,
+                            owned = false,
+                            playlistRef = ref,
+                            updatedAt = dto.updatedAt,
+                            deleted = false
+                        )
+                    ).apply {
+                        tracks = dto.tracks.mapNotNull { tracksById[UUID.fromString(it)] }.toMutableList()
+                    }
+                    if (playlist.id == null) playlist.id = library.insertPlaylist(playlist)
+                    else library.updatePlaylist(playlist)
+                    library.fillPlaylist(playlist)
+                }
+            }
+
+            lastUpdate = syncStartedAt
+            return null
         } catch (e: Exception) {
             return e.message ?: "Sync failed"
         }
-
-        val library = LocalLibrary.require(context)
-
-        for (dto in trackDtos) {
-            val file = File("/storage/emulated/0/Music", dto.path.trimStart('/'))
-            if (file.exists()) file.delete()
-
-            if (dto.deleted) {
-                library.getTrackRaw(dto.path)?.let { library.deleteTrack(it) }
-            } else {
-                val track = Track(
-                    TrackEntity(
-                        path = dto.path,
-                        trackId = UUID.fromString(dto.id),
-                        title = dto.title,
-                        mediaLength = dto.length,
-                        album = dto.album ?: "Unknown",
-                        albumArtist = dto.albumArtist ?: dto.artists.firstOrNull() ?: "Unknown",
-                        composer = dto.composer,
-                        date = dto.date?.take(4)?.toIntOrNull(),
-                        trackNumber = dto.trackNumber ?: 0,
-                        discNumber = dto.discNumber ?: 0,
-                        comment = dto.comment ?: ""
-                    )
-                ).apply {
-                    artists = dto.artists.map(::Artist).toMutableList()
-                    genres = dto.genres.map { Genre(it.lowercase().trim(), null) }.toMutableSet()
-                }
-                library.saveTrack(track)
-            }
-        }
-
-        val tracksById = library.getTracks().filter { it.trackId != null }.associateBy { it.trackId!! }
-        val existingByRef = library.getPlaylistsWithDeleted().associateBy { it.playlistRef }
-
-        for (dto in playlistDtos) {
-            val ref = UUID.fromString(dto.id)
-            val existing = existingByRef[ref]
-            if (existing?.owned == true) continue
-
-            if (dto.deleted) {
-                if (existing != null) library.deletePlaylist(existing)
-            } else {
-                val playlist = Playlist(
-                    PlaylistEntity(
-                        id = existing?.id,
-                        name = dto.name,
-                        owned = false,
-                        playlistRef = ref,
-                        updatedAt = dto.updatedAt,
-                        deleted = false
-                    )
-                ).apply {
-                    tracks = dto.tracks.mapNotNull { tracksById[UUID.fromString(it)] }.toMutableList()
-                }
-                if (playlist.id == null) playlist.id = library.insertPlaylist(playlist)
-                else library.updatePlaylist(playlist)
-                library.fillPlaylist(playlist)
-            }
-        }
-
-        lastUpdate = syncStartedAt
-        return null
     }
 
     private suspend fun httpGet(url: String): String = withContext(Dispatchers.IO) {

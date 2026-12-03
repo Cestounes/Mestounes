@@ -16,7 +16,8 @@ import kotlinx.coroutines.*
 
 class DistantSourceService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO)
-    @Volatile private var running = false
+    @Volatile
+    private var running = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -37,7 +38,8 @@ class DistantSourceService : Service() {
             .setSmallIcon(R.drawable.lan_24px)
             .build()
 
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+        val type =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         ServiceCompat.startForeground(this, 2001, notif, type)
 
         if (running) return START_NOT_STICKY
@@ -47,6 +49,8 @@ class DistantSourceService : Service() {
             try {
                 val error = DistantSource.get().syncLibrary()
                 if (error != null) Log.e("DistantSourceService", error)
+            } catch (e: Exception) {
+                Log.e("DistantSourceService", "Unexpected sync error", e)
             } finally {
                 running = false
                 ServiceCompat.stopForeground(this@DistantSourceService, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -54,6 +58,11 @@ class DistantSourceService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        scope.cancel()
+        stopSelf()
     }
 
     override fun onDestroy() {
