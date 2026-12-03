@@ -76,7 +76,6 @@ fun MainScreen(
     onSearchExecuted: (String) -> Unit = {},
 ) {
     var showSettingsScreen by remember { mutableStateOf(false) }
-
     if (showSettingsScreen) {
         SettingsScreen(
             themeMode = themeMode,
@@ -115,9 +114,7 @@ fun MainScreen(
                     Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
                 } // TODO: TagList view
                 // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
-                MainTab.Folders -> TabPlaceholderView(tab.title) {
-                    Icons.Folder(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-                } // TODO: Issue #14 - DirectoryList view
+                MainTab.Folders -> DirectoryListView()
             }
         }
     }
