@@ -13,23 +13,35 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import dev.lefredy.mestounes.storage.SettingsPreferences
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import androidx.navigation.compose.rememberNavController
 import dev.lefredy.mestounes.ui.icons.Icons
 
 @Composable
 fun MainView() {
+    val context = LocalContext.current
+    val preferences = remember(context) { SettingsPreferences(context) }
+    var currentThemeMode by remember { mutableStateOf(preferences.getThemeMode()) }
     val navController = rememberNavController()
 
-    //rememberManagedExoPlayer()
-    PremierKotlinAppTheme {
+    PremierKotlinAppTheme(themeMode = currentThemeMode) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
             PlayerScreen(screenPaddingValues = innerPadding) { playerSheetProxy ->
                 Box {
-                    MainScreen(navController, playerSheetProxy)
+                    MainScreen(
+                        navController = navController,
+                        playerSheetProxy = playerSheetProxy,
+                        themeMode = currentThemeMode,
+                        onThemeModeChange = { newMode ->
+                            currentThemeMode = newMode
+                            preferences.setThemeMode(newMode)
+                        },
+                    )
                 }
             }
         }
