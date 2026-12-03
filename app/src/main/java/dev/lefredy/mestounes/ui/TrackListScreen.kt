@@ -51,6 +51,7 @@ import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.registry.entity.ArtistItem
 import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
+import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import dev.lefredy.mestounes.utils.Listeners
 import kotlinx.coroutines.launch
@@ -72,29 +73,28 @@ fun TrackListScreen(
     }
 
     val mediaPlayer = remember { MediaPlayer.require() }
-    var currentTrack by remember { mutableStateOf(mediaPlayer.getCurrentTrack()) }
-
-    DisposableEffect(mediaPlayer) {
-        val listeners = Listeners()
-        listeners += mediaPlayer.onPlayerReady.add {
-            currentTrack = mediaPlayer.getCurrentTrack()
-        }
-        listeners += mediaPlayer.onMediaItemTransition.add {
-            currentTrack = mediaPlayer.getCurrentTrack()
-        }
-        onDispose(listeners::dispose)
-    }
+//    var currentTrack by remember { mutableStateOf(mediaPlayer.getCurrentTrack()) }
+//
+//    DisposableEffect(mediaPlayer) {
+//        val listeners = Listeners()
+//        listeners += mediaPlayer.onPlayerReady.add {
+//            currentTrack = mediaPlayer.getCurrentTrack()
+//        }
+//        listeners += mediaPlayer.onMediaItemTransition.add {
+//            currentTrack = mediaPlayer.getCurrentTrack()
+//        }
+//        onDispose(listeners::dispose)
+//    }
 
     val scope = rememberCoroutineScope()
     TrackListContent(
         tracks = tracks,
-        currentTrack = currentTrack,
+        currentTrack = mediaPlayer.currentTrack,
         onTrackClick = { clickedTrack, orderedTracks, origin ->
             scope.launch {
                 val startIndex = orderedTracks.indexOf(clickedTrack).coerceAtLeast(0)
                 mediaPlayer.loadQueue(orderedTracks, startIndex, 0L, origin)
                 mediaPlayer.executePlay()
-                currentTrack = clickedTrack
             }
         },
         modifier = modifier,
@@ -167,9 +167,10 @@ fun TrackListContent(
                             item(key = "Header_${section.header}") { SectionHeader(section.header) }
                         }
                         items(section.tracks, key = { it.path }) { track ->
+                            val itemPlaying = track == currentTrack
                             TrackListItem(
                                 track = track,
-                                isPlaying = track == currentTrack,
+                                isPlaying = itemPlaying,
                                 onClick = {
                                     onTrackClick(
                                         track,
@@ -190,9 +191,6 @@ fun TrackListContent(
             }
         }
     }
-
-
-
 }
 
 @Composable
@@ -246,7 +244,7 @@ private fun SectionHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(16.dp, 6.dp, 20.dp, 6.dp)
     ) {
         Text(
             text = title,
@@ -295,8 +293,8 @@ private fun LazyColumnScrollbar(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .width(16.dp)
-            .padding(vertical = 4.dp, horizontal = 4.dp)
+            .width(24.dp)
+            .padding(4.dp, 4.dp, 4.dp, 80.dp)
             .onGloballyPositioned { coordinates ->
                 trackHeightPx = coordinates.size.height.toFloat()
             }
@@ -309,7 +307,7 @@ private fun LazyColumnScrollbar(
                     scope.launch { listState.scrollToItem(targetIndex) }
                 }
             },
-        contentAlignment = Alignment.TopCenter,
+        contentAlignment = Alignment.TopEnd,
     ) {
         if (trackHeightPx > 0f) {
             val thumbHeightPx = trackHeightPx * metrics.thumbFraction
@@ -319,9 +317,9 @@ private fun LazyColumnScrollbar(
             Box(
                 modifier = Modifier
                     .offset { IntOffset(x = 0, y = thumbOffsetPx.roundToInt()) }
-                    .width(6.dp)
+                    .width(16.dp)
                     .height(thumbHeightDp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
             )
         }

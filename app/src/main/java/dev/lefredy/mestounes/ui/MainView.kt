@@ -18,6 +18,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import androidx.navigation.compose.rememberNavController
+import dev.lefredy.mestounes.ui.icons.Icons
 
 @Composable
 fun MainView() {

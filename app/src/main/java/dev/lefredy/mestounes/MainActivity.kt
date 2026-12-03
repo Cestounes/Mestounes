@@ -182,7 +182,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         Log.d("MainActivity", "onDestroy called")
-        mediaPlayer?.purgeListeners()
+//        mediaPlayer?.purgeListeners()
         super.onDestroy()
     }
 }
