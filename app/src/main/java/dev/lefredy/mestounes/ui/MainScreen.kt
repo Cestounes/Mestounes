@@ -67,6 +67,7 @@ fun MainScreen(
     playerSheetProxy: PlayerSheetProxy,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     isLoggedIn: Boolean = false,
+    username: String? = null,
     onThemeModeChange: (ThemeMode) -> Unit = {},
     onLoginClick: () -> Unit = {},
     onSignInClick: () -> Unit = {},
@@ -80,6 +81,7 @@ fun MainScreen(
         SettingsScreen(
             themeMode = themeMode,
             isLoggedIn = isLoggedIn,
+            username = username,
             onThemeModeChange = onThemeModeChange,
             onLoginClick = onLoginClick,
             onSignInClick = onSignInClick,
@@ -275,7 +277,7 @@ fun MainTopBar(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Sign In") },
+                            text = { Text("Sign Up") },
                             onClick = {
                                 menuExpanded = false
                                 onSignInClick()

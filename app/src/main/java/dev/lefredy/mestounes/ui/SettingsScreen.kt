@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.lefredy.mestounes.modules.validateServerAddress
 import dev.lefredy.mestounes.storage.QueueBehavior
 import dev.lefredy.mestounes.storage.SettingsPreferences
 import dev.lefredy.mestounes.storage.ThemeMode
@@ -52,6 +53,7 @@ import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 fun SettingsScreen(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     isLoggedIn: Boolean = false,
+    username: String? = null,
     onThemeModeChange: (ThemeMode) -> Unit = {},
     onLoginClick: () -> Unit = {},
     onSignInClick: () -> Unit = {},
@@ -71,6 +73,7 @@ fun SettingsScreen(
         queueBehavior = queueBehavior,
         wifiOnlySync = wifiOnlySync,
         isLoggedIn = isLoggedIn,
+        username = username,
         onServerAddressChange = {
             serverAddress = it
             preferences.setServerAddress(it)
@@ -102,6 +105,7 @@ fun SettingsScreenContent(
     queueBehavior: QueueBehavior,
     wifiOnlySync: Boolean,
     isLoggedIn: Boolean,
+    username: String? = null,
     onServerAddressChange: (String) -> Unit = {},
     onThemeModeChange: (ThemeMode) -> Unit = {},
     onQueueBehaviorChange: (QueueBehavior) -> Unit = {},
@@ -183,7 +187,11 @@ fun SettingsScreenContent(
                         .padding(16.dp),
                 ) {
                     Text(
-                        text = if (isLoggedIn) "Connected to server" else "Not signed in",
+                        text = when {
+                            isLoggedIn && !username.isNullOrBlank() -> "Signed in as $username"
+                            isLoggedIn -> "Connected to server"
+                            else -> "Not signed in"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -208,7 +216,7 @@ fun SettingsScreenContent(
                                 onClick = onSignInClick,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Sign in")
+                                Text("Sign up")
                             }
                         }
                     }
@@ -266,6 +274,7 @@ private fun ServerAddressDialog(
     onConfirm: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf(currentAddress) }
+    val validationError = if (text.isBlank()) null else validateServerAddress(text).exceptionOrNull()?.message
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -276,13 +285,15 @@ private fun ServerAddressDialog(
                 onValueChange = { text = it },
                 label = { Text("URL") },
                 singleLine = true,
+                isError = validationError != null,
+                supportingText = validationError?.let { msg -> { Text(msg) } },
                 modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(text.trim()) },
-                enabled = text.isNotBlank(),
+                enabled = text.isNotBlank() && validationError == null,
             ) {
                 Text("Save")
             }
