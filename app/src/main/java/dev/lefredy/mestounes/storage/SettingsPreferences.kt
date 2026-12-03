@@ -1,6 +1,7 @@
 package dev.lefredy.mestounes.storage
 
 import android.content.Context
+import dev.lefredy.mestounes.modules.validateServerAddress
 
 enum class ThemeMode(val label: String) {
     SYSTEM("System default"),
@@ -15,16 +16,26 @@ enum class QueueBehavior(val label: String) {
     PLAY_NEXT("Play next"),
 }
 
-class SettingsPreferences(context: Context) {
-    private val stockage = Stockage(context.applicationContext)
+class SettingsPreferences(
+    context: Context,
+    private val stockage: Stockage = Stockage(context.applicationContext),
+) {
 
     fun getServerAddress(): String {
-        return stockage.charger(KEY_SERVER_ADDRESS, DEFAULT_SERVER_ADDRESS)
+        val saved = stockage.charger(KEY_SERVER_ADDRESS, DEFAULT_SERVER_ADDRESS).trim()
+        return if (saved.isBlank() || saved == LEGACY_PLACEHOLDER_SERVER_ADDRESS) {
+            DEFAULT_SERVER_ADDRESS
+        } else {
+            saved
+        }
     }
 
     fun setServerAddress(address: String) {
         stockage.sauvegarder(KEY_SERVER_ADDRESS, address.trim())
     }
+
+    fun isValidServerAddress(address: String): Boolean =
+        address.isNotBlank() && validateServerAddress(address).isSuccess
 
     fun getThemeMode(): ThemeMode {
         val saved = stockage.charger(KEY_THEME_MODE, ThemeMode.SYSTEM.name)
@@ -57,6 +68,7 @@ class SettingsPreferences(context: Context) {
         private const val KEY_THEME_MODE = "settings_theme_mode"
         private const val KEY_QUEUE_BEHAVIOR = "settings_queue_behavior"
         private const val KEY_WIFI_ONLY_SYNC = "settings_wifi_only_sync"
-        const val DEFAULT_SERVER_ADDRESS = "https://mestounes.example.com"
+        private const val LEGACY_PLACEHOLDER_SERVER_ADDRESS = "https://mestounes.example.com"
+        const val DEFAULT_SERVER_ADDRESS = "https://lestounes.lefredy.dev"
     }
 }
