@@ -22,6 +22,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DistantSource private constructor(val context: Context) {
@@ -43,7 +44,7 @@ class DistantSource private constructor(val context: Context) {
     private data class TrackDto(
         val id: String,
         val path: String,
-        val title: String,
+        val title: String = "",
         val length: Long = 0L,
         val artists: List<String> = emptyList(),
         val album: String? = null,
@@ -60,7 +61,7 @@ class DistantSource private constructor(val context: Context) {
     @Serializable
     private data class PlaylistDto(
         val id: String,
-        val name: String,
+        val name: String = "",
         val tracks: List<String> = emptyList(),
         val updatedAt: Long = 0L,
         val deleted: Boolean = false
@@ -200,6 +201,9 @@ class DistantSource private constructor(val context: Context) {
 
             lastUpdate = syncStartedAt
             return null
+        } catch (e: CancellationException) {
+            throw e
+            
         } catch (e: Exception) {
             return e.message ?: "Sync failed"
         }
