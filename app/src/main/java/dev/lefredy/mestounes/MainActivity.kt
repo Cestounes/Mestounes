@@ -75,7 +75,6 @@ class MainActivity : ComponentActivity() {
     // Si l'autorisation change, on efface l'ancienne liste vide et on lance la recherche des musiques si c'est accepté
     private fun updatePermissionState(granted: Boolean) {
         if (granted != hasAudioPermission) {
-            LocalMusicViewModel.require().cachedFolders.clear()
             hasAudioPermission = granted
         }
         if (granted) {
