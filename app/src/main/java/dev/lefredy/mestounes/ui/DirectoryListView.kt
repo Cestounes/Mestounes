@@ -1,5 +1,6 @@
 package dev.lefredy.mestounes.ui
 
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +47,7 @@ import dev.lefredy.mestounes.core.Directory
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.ui.component.SelectionBar
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import kotlinx.coroutines.flow.catch
 
 enum class DirectorySortOrder(val label: String) {
     ASCENDING("A → Z"),
@@ -71,7 +74,12 @@ fun DirectoryListView(
 ) {
     val context = LocalContext.current
     val directoriesFlow = remember(context) {
-        LocalLibrary.require(context).getDirectoriesAsync()
+        LocalLibrary.require(context)
+            .getDirectoriesAsync()
+            .catch { e ->
+                Log.e("DirectoryListView", "Failed to load directories", e)
+                emit(emptyList())
+            }
     }
     val directories by directoriesFlow.collectAsState(initial = emptyList())
 
@@ -98,10 +106,16 @@ fun DirectoryListContent(
     }
 
     val sortedDirectories = remember(directories, sortOrder) {
+        val unique = directories.distinctBy { it.directory }
         when (sortOrder) {
-            DirectorySortOrder.ASCENDING -> directories.sortedBy { sanitizeDirectoryPath(it.directory).lowercase() }
-            DirectorySortOrder.DESCENDING -> directories.sortedByDescending { sanitizeDirectoryPath(it.directory).lowercase() }
+            DirectorySortOrder.ASCENDING -> unique.sortedBy { sanitizeDirectoryPath(it.directory).lowercase() }
+            DirectorySortOrder.DESCENDING -> unique.sortedByDescending { sanitizeDirectoryPath(it.directory).lowercase() }
         }
+    }
+
+    LaunchedEffect(sortedDirectories) {
+        val validPaths = sortedDirectories.map { it.directory }.toSet()
+        selectedPaths = selectedPaths.intersect(validPaths)
     }
 
     fun toggleSelection(directory: Directory) {
@@ -228,7 +242,8 @@ fun DirectoryListItem(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val displayPath = sanitizeDirectoryPath(directory.directory)
-    val trackCountText = if (directory.trackCount == 1) "1 track" else "${directory.trackCount} tracks"
+    val safeCount = directory.trackCount.coerceAtLeast(0)
+    val trackCountText = if (safeCount == 1) "1 track" else "$safeCount tracks"
     val rowShape = RoundedCornerShape(12.dp)
     val rowBackground = if (isSelected) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
