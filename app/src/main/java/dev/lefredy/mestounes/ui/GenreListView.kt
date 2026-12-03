@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Genre
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.ui.component.SelectionBar
+import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 
 enum class GenreSortOrder(val label: String) {
