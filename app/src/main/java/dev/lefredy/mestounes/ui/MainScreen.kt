@@ -45,6 +45,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import dev.lefredy.mestounes.R
+import dev.lefredy.mestounes.core.Album
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.storage.ThemeMode
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
@@ -77,6 +78,8 @@ fun MainScreen(
     onSearchExecuted: (String) -> Unit = {},
 ) {
     var showSettingsScreen by remember { mutableStateOf(false) }
+    var selectedAlbum by remember { mutableStateOf<Album?>(null) }
+    val activeAlbum = selectedAlbum
     if (showSettingsScreen) {
         SettingsScreen(
             themeMode = themeMode,
@@ -87,6 +90,11 @@ fun MainScreen(
             onSignInClick = onSignInClick,
             onLogoutClick = onLogoutClick,
             onBack = { showSettingsScreen = false },
+        )
+    } else if (activeAlbum != null) {
+        AlbumView(
+            album = activeAlbum,
+            onBack = { selectedAlbum = null },
         )
     } else {
         MainScreenContent(
@@ -106,9 +114,9 @@ fun MainScreen(
                     Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
                 } // TODO: Issue #9 - PlaylistList view
                 MainTab.Artists -> ArtistListView()
-                MainTab.Albums -> TabPlaceholderView(tab.title) {
-                    Icons.Album(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-                } // TODO: Issue #7 - AlbumList view
+                MainTab.Albums -> AlbumListView(
+                    onAlbumClick = { selectedAlbum = it },
+                )
                 MainTab.Tracks -> TrackListScreen()
 
                 MainTab.Genres -> GenreListView()
