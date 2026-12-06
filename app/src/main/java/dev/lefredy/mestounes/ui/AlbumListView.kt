@@ -61,6 +61,7 @@ import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.ui.component.SelectionBar
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
@@ -88,15 +89,21 @@ fun AlbumListView(
         onArtistClick = onArtistClick,
         onPlayAlbum = { album ->
             scope.launch {
-                val orderedTracks = groupAlbumTracksByDisc(album.getTracks()).flatMap { it.tracks }
-                if (orderedTracks.isNotEmpty()) {
-                    mediaPlayer.loadQueue(
-                        tracklist = orderedTracks,
-                        at = 0,
-                        ms = 0L,
-                        origin = "Album@${album.albumArtist.name}:${album.name}",
-                    )
-                    mediaPlayer.executePlay()
+                try {
+                    val orderedTracks = groupAlbumTracksByDisc(album.getTracks()).flatMap { it.tracks }
+                    if (orderedTracks.isNotEmpty()) {
+                        mediaPlayer.loadQueue(
+                            tracklist = orderedTracks,
+                            at = 0,
+                            ms = 0L,
+                            origin = "Album@${album.albumArtist.name}:${album.name}",
+                        )
+                        mediaPlayer.executePlay()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("AlbumListView", "Failed to play album ${album.name}", e)
                 }
             }
         },

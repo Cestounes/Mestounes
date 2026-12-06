@@ -30,7 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,6 +81,7 @@ fun MainScreen(
 ) {
     var showSettingsScreen by remember { mutableStateOf(false) }
     var selectedAlbum by remember { mutableStateOf<Album?>(null) }
+    var currentTabIndex by remember { mutableIntStateOf(MainTab.Tracks.ordinal) }
     val activeAlbum = selectedAlbum
     if (showSettingsScreen) {
         SettingsScreen(
@@ -99,6 +102,8 @@ fun MainScreen(
     } else {
         MainScreenContent(
             isLoggedIn = isLoggedIn,
+            initialPage = currentTabIndex,
+            onPageChanged = { currentTabIndex = it },
             onLoginClick = onLoginClick,
             onSignInClick = onSignInClick,
             onLogoutClick = onLogoutClick,
@@ -133,6 +138,8 @@ fun MainScreen(
 @Composable
 fun MainScreenContent(
     isLoggedIn: Boolean = false,
+    initialPage: Int = MainTab.Tracks.ordinal,
+    onPageChanged: (Int) -> Unit = {},
     onLoginClick: () -> Unit = {},
     onSignInClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
@@ -142,8 +149,13 @@ fun MainScreenContent(
     tabContent: @Composable (MainTab) -> Unit,
 ) {
     val tabs = MainTab.entries
-    val pagerState = rememberPagerState(initialPage = 3) { tabs.size }
+    val safeInitialPage = initialPage.coerceIn(0, tabs.lastIndex)
+    val pagerState = rememberPagerState(initialPage = safeInitialPage) { tabs.size }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(pagerState.currentPage) {
+        onPageChanged(pagerState.currentPage)
+    }
 
     var isSearchOpen by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }

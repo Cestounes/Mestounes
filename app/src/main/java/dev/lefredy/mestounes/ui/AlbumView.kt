@@ -57,6 +57,7 @@ import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
@@ -91,25 +92,43 @@ fun AlbumView(
         onPlayAll = { orderedTracks ->
             if (orderedTracks.isNotEmpty()) {
                 scope.launch {
-                    mediaPlayer.loadQueue(orderedTracks, at = 0, ms = 0L, origin = origin)
-                    mediaPlayer.executePlay()
+                    try {
+                        mediaPlayer.loadQueue(orderedTracks, at = 0, ms = 0L, origin = origin)
+                        mediaPlayer.executePlay()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("AlbumView", "Failed to play album ${album.name}", e)
+                    }
                 }
             }
         },
         onPlayRandomized = { orderedTracks ->
             if (orderedTracks.isNotEmpty()) {
                 scope.launch {
-                    // Queue tracks in a random order without enabling ExoPlayer shuffle mode.
-                    mediaPlayer.loadQueue(orderedTracks.shuffled(), at = 0, ms = 0L, origin = null)
-                    mediaPlayer.executePlay()
+                    try {
+                        // Queue tracks in a random order without enabling ExoPlayer shuffle mode.
+                        mediaPlayer.loadQueue(orderedTracks.shuffled(), at = 0, ms = 0L, origin = null)
+                        mediaPlayer.executePlay()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("AlbumView", "Failed to randomize album ${album.name}", e)
+                    }
                 }
             }
         },
         onTrackClick = { clickedTrack, orderedTracks ->
             val startIndex = orderedTracks.indexOf(clickedTrack).coerceAtLeast(0)
             scope.launch {
-                mediaPlayer.loadQueue(orderedTracks, at = startIndex, ms = 0L, origin = origin)
-                mediaPlayer.executePlay()
+                try {
+                    mediaPlayer.loadQueue(orderedTracks, at = startIndex, ms = 0L, origin = origin)
+                    mediaPlayer.executePlay()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("AlbumView", "Failed to play track ${clickedTrack.title}", e)
+                }
             }
         },
     )

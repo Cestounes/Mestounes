@@ -58,6 +58,7 @@ fun sortAlbums(
             val datedComparator = compareBy<Album>(
                 { it.date ?: Int.MAX_VALUE },
                 { it.name.lowercase() },
+                { it.albumArtist.name.lowercase() },
             )
             return when (direction) {
                 SortDirection.Ascending -> unique.sortedWith(datedComparator)
@@ -66,8 +67,11 @@ fun sortAlbums(
                     val sortedDated = withDate.sortedWith(
                         compareByDescending<Album> { it.date }
                             .thenBy { it.name.lowercase() }
+                            .thenBy { it.albumArtist.name.lowercase() }
                     )
-                    val sortedUndated = withoutDate.sortedBy { it.name.lowercase() }
+                    val sortedUndated = withoutDate.sortedWith(
+                        compareBy<Album>({ it.name.lowercase() }, { it.albumArtist.name.lowercase() })
+                    )
                     sortedDated + sortedUndated
                 }
             }
