@@ -57,6 +57,6 @@ class SettingsPreferences(context: Context) {
         private const val KEY_THEME_MODE = "settings_theme_mode"
         private const val KEY_QUEUE_BEHAVIOR = "settings_queue_behavior"
         private const val KEY_WIFI_ONLY_SYNC = "settings_wifi_only_sync"
-        const val DEFAULT_SERVER_ADDRESS = "https://mestounes.example.com"
+        const val DEFAULT_SERVER_ADDRESS = "https://lestounes.lefredy.dev"
     }
 }
