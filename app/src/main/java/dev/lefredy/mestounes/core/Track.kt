@@ -12,12 +12,15 @@ import dev.lefredy.mestounes.modules.FileProvider
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.Serializable
 import java.io.File
 import java.util.UUID
 
+@Serializable
 class Track private constructor (
     val path: String, // PRIMARY KEY, relative path to the root folder
-    var trackId: UUID? = null, // LEGACY, server id (null means local only)
+    @Contextual var trackId: UUID? = null, // LEGACY, server id (null means local only)
     var title: String, // if missing, default to filename
     val mediaLength: Long, // in millisecond
     var artists: MutableList<Artist>, // if empty, shows "unknown" in UI

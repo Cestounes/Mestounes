@@ -1,11 +1,22 @@
 package dev.lefredy.mestounes.core
 
+import dev.lefredy.mestounes.core.Directory
 import dev.lefredy.mestounes.registry.LocalLibrary
+import kotlinx.serialization.Serializable
 
+@Serializable
 class Genre (
     val name: String,
-    val trackCount: Int? = null,
 ) {
+    var trackCount: Int? = null
+
+    constructor(
+        name: String,
+        trackCount: Int?,
+    ) : this(name) {
+        this.trackCount = trackCount
+    }
+
     constructor (genre: Map.Entry<String, Int>): this (
         genre.key,
         genre.value,

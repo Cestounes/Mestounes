@@ -2,14 +2,32 @@ package dev.lefredy.mestounes.core
 
 import dev.lefredy.mestounes.registry.LocalLibrary
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 
+@Serializable
 class Album (
     val name: String,
     val albumArtist: Artist,
-    val trackCount: Int? = null,
-    val date: Int? = null,
-    val totalLength: Long? = null,
 ) {
+    var trackCount: Int? = null
+        private set
+    var date: Int? = null
+        private set
+    var totalLength: Long? = null
+        private set
+
+    constructor(
+        name: String,
+        albumArtist: Artist,
+        trackCount: Int? = null,
+        date: Int? = null,
+        totalLength: Long? = null,
+    ) : this(name, albumArtist) {
+        this.trackCount = trackCount
+        this.date = date
+        this.totalLength = totalLength
+    }
+
     constructor(albumEntity: dev.lefredy.mestounes.registry.entity.AlbumEntity): this(
         albumEntity.name,
         Artist(albumEntity.albumArtist),

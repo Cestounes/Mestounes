@@ -1,7 +1,9 @@
 package dev.lefredy.mestounes.core
 
 import dev.lefredy.mestounes.registry.LocalLibrary
+import kotlinx.serialization.Serializable
 
+@Serializable
 class Artist (
     val name: String
 ) {
