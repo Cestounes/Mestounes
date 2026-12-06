@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
     private var mediaPlayer: MediaPlayer? = null
     private var localLibrary: LocalLibrary? = null
     private var fileProvider: FileProvider? = null
+    private var distantSource: DistantSource? = null
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val controller: MediaController?
@@ -105,6 +106,7 @@ class MainActivity : ComponentActivity() {
         mediaPlayer = MediaPlayer.require()
         localLibrary = LocalLibrary.require(applicationContext)
         fileProvider = FileProvider.require(applicationContext)
+        distantSource = DistantSource.require(applicationContext)
 
         val sessionToken = SessionToken(this, ComponentName(this, MediaService::class.java))
         controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
