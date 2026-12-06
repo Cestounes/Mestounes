@@ -5,8 +5,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import dev.lefredy.mestounes.R
 
 object Icons {
     @Composable fun Search(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, description: String = "Search") =
@@ -48,5 +46,5 @@ object Icons {
     @Composable fun Check(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, description: String = "Selected") =
         Icon(check, description, modifier, tint)
     @Composable fun ArrowBack(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, description: String = "Back") =
-        Icon(painterResource(R.drawable.arrow_back_24px), description, modifier, tint)
+        Icon(arrow_back, description, modifier, tint)
 }
