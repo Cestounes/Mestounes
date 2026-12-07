@@ -1,6 +1,7 @@
 package dev.lefredy.mestounes.ui
 
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -52,20 +53,21 @@ import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 @Composable
 fun GenreView(
-    genreName: String,
+    genre: Genre,
     onBack: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val tracks by remember(context, genreName) {
+    val tracks by remember(context, genre.name) {
         LocalLibrary.require(context)
-            .getTracksByGenreAsync(Genre(genreName))
+            .getTracksByGenreAsync(genre)
             .catch { e ->
-                Log.e("GenreView", "Failed to load tracks for genre: $genreName", e)
+                Log.e("GenreView", "Failed to load tracks for genre: ${genre.name}", e)
                 emit(emptyList())
             }
     }.collectAsState(initial = emptyList())
@@ -74,23 +76,29 @@ fun GenreView(
     val scope = rememberCoroutineScope()
 
     // TODO: Issue #24 - Persist favorite state once Favorites is implemented
-    var isFavorite by remember(genreName) { mutableStateOf(false) }
+    var isFavorite by remember(genre.name) { mutableStateOf(false) }
 
     fun playTracks(queue: List<Track>, startIndex: Int, origin: String?) {
         if (queue.isEmpty()) return
         scope.launch {
-            mediaPlayer.loadQueue(queue, startIndex, 0L, origin)
-            mediaPlayer.executePlay()
+            try {
+                mediaPlayer.loadQueue(queue, startIndex, 0L, origin)
+                mediaPlayer.executePlay()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("GenreView", "Failed to play genre: ${genre.name}", e)
+            }
         }
     }
 
     GenreContent(
-        genreName = genreName,
+        genreName = genre.name,
         tracks = tracks,
         currentTrack = mediaPlayer.currentTrack,
         isFavorite = isFavorite,
         onBack = onBack,
-        onPlay = { ordered, index -> playTracks(ordered, index, "Genre@$genreName") },
+        onPlay = { ordered, index -> playTracks(ordered, index, "Genre@${genre.name}") },
         onPlayRandomized = { ordered -> playTracks(ordered.shuffled(), 0, origin = null) },
         onToggleFavorite = { isFavorite = !isFavorite },
     )
@@ -110,6 +118,8 @@ fun GenreContent(
 ) {
     val sortedTracks = remember(tracks) { tracks.sortedBy { it.title.lowercase() } }
     val displayName = remember(genreName) { genreName.replaceFirstChar { it.titlecase() } }
+
+    BackHandler(onBack = onBack)
 
     Column(
         modifier = Modifier
