@@ -1,15 +1,11 @@
 package dev.lefredy.mestounes.core
 
-import dev.lefredy.mestounes.core.Directory
 import dev.lefredy.mestounes.registry.LocalLibrary
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
-@Serializable
 class Genre (
     val name: String,
 ) {
-    @Transient var trackCount: Int? = null
+    var trackCount: Int? = null
 
     constructor(
         name: String,

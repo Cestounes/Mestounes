@@ -68,11 +68,7 @@ enum class MainTab(val title: String) {
 @Composable
 fun MainScreen(
     navController: NavHostController,
-    playerSheetProxy: PlayerSheetProxy,
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
     isLoggedIn: Boolean = false,
-    username: String? = null,
-    onThemeModeChange: (ThemeMode) -> Unit = {},
     onLoginClick: () -> Unit = {},
     onSignInClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
@@ -80,66 +76,45 @@ fun MainScreen(
     onStatsClick: () -> Unit = {},
     onSearchExecuted: (String) -> Unit = {},
 ) {
-    var showSettingsScreen by remember { mutableStateOf(false) }
-    var selectedAlbum by remember { mutableStateOf<Album?>(null) }
     var currentTabIndex by remember { mutableIntStateOf(MainTab.Tracks.ordinal) }
-    val activeAlbum = selectedAlbum
-    if (showSettingsScreen) {
-        SettingsScreen(
-            themeMode = themeMode,
-            isLoggedIn = isLoggedIn,
-            username = username,
-            onThemeModeChange = onThemeModeChange,
-            onLoginClick = onLoginClick,
-            onSignInClick = onSignInClick,
-            onLogoutClick = onLogoutClick,
-            onBack = { showSettingsScreen = false },
-        )
-    } else if (activeAlbum != null) {
-        AlbumView(
-            album = activeAlbum,
-            onBack = { selectedAlbum = null },
-        )
-    } else {
-        MainScreenContent(
-            isLoggedIn = isLoggedIn,
-            initialPage = currentTabIndex,
-            onPageChanged = { currentTabIndex = it },
-            onLoginClick = onLoginClick,
-            onSignInClick = onSignInClick,
-            onLogoutClick = onLogoutClick,
-            onSettingsClick = {
-                showSettingsScreen = true
-                onSettingsClick()
-            },
-            onStatsClick = onStatsClick,
-            onSearchExecuted = onSearchExecuted,
-        ) { tab ->
-            when (tab) {
-                MainTab.Playlist -> TabPlaceholderView(tab.title) {
-                    Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-                } // TODO: Issue #9 - PlaylistList view
-                MainTab.Artists -> ArtistListView()
-                MainTab.Albums -> AlbumListView(
-                    onAlbumClick = { selectedAlbum = it },
-                )
-                MainTab.Tracks -> TrackListScreen()
 
-                MainTab.Genres -> GenreListView(
-                    onGenreClick = { genre ->
-                        if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
-                            navController.navigate(genre) {
-                                launchSingleTop = true
-                            }
+    MainScreenContent(
+        isLoggedIn = isLoggedIn,
+        initialPage = currentTabIndex,
+        onPageChanged = { currentTabIndex = it },
+        onLoginClick = onLoginClick,
+        onSignInClick = onSignInClick,
+        onLogoutClick = onLogoutClick,
+        onSettingsClick = {
+            onSettingsClick()
+        },
+        onStatsClick = onStatsClick,
+        onSearchExecuted = onSearchExecuted,
+    ) { tab ->
+        when (tab) {
+            MainTab.Playlist -> TabPlaceholderView(tab.title) {
+                Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+            } // TODO: Issue #9 - PlaylistList view
+            MainTab.Artists -> ArtistListView()
+            MainTab.Albums -> AlbumListView(
+                onAlbumClick = { navController.navigate(AlbumRoute(it)) { launchSingleTop = true } },
+            )
+            MainTab.Tracks -> TrackListScreen()
+
+            MainTab.Genres -> GenreListView(
+                onGenreClick = { genre ->
+                    if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                        navController.navigate(GenreRoute(genre)) {
+                            launchSingleTop = true
                         }
                     }
-                )
-                MainTab.Tags -> TabPlaceholderView(tab.title) {
-                    Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-                } // TODO: TagList view
-                // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
-                MainTab.Folders -> DirectoryListView()
-            }
+                }
+            )
+            MainTab.Tags -> TabPlaceholderView(tab.title) {
+                Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+            } // TODO: TagList view
+            // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
+            MainTab.Folders -> DirectoryListView()
         }
     }
 }

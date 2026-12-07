@@ -1,9 +1,7 @@
 package dev.lefredy.mestounes.core
 
 import dev.lefredy.mestounes.registry.LocalLibrary
-import kotlinx.serialization.Serializable
 
-@Serializable
 class Artist (
     val name: String
 ) {
@@ -13,6 +11,11 @@ class Artist (
     constructor (artistEntity: dev.lefredy.mestounes.registry.entity.ArtistEntity): this (
         artistEntity.name
     )
+
+    companion object {
+        val default
+            get() = Artist("Unknown")
+    }
 
     fun toArtistEntity(trackPath: String, index: Number) = dev.lefredy.mestounes.registry.entity.ArtistEntity(
         trackPath, name, index.toByte()

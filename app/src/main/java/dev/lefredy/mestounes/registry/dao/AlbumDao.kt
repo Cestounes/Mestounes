@@ -1,6 +1,8 @@
 package dev.lefredy.mestounes.registry.dao
 
 import androidx.room3.*
+import dev.lefredy.mestounes.core.Order
+import dev.lefredy.mestounes.core.Sort
 import dev.lefredy.mestounes.registry.entity.*
 import kotlinx.coroutines.flow.Flow
 
@@ -25,4 +27,31 @@ interface AlbumDao {
     suspend fun getArtists(): List<String>
     @Query("SELECT albumArtist FROM tracks GROUP BY albumArtist ORDER BY albumArtist")
     fun getArtistsAsync(): Flow<List<String>>
+
+    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC): Flow<List<AlbumEntity>> {
+        return if (order == Order.ASC) when (sort) {
+            Sort.NAME -> getAllAsyncSortedNameAsc()
+            Sort.DATE -> getAllAsyncSortedDateAsc()
+            Sort.ARTIST -> getAllAsyncSortedAArtAsc()
+            else -> getAllAsyncSortedNameAsc()
+        } else when (sort) {
+            Sort.NAME -> getAllAsyncSortedNameDesc()
+            Sort.DATE -> getAllAsyncSortedDateDesc()
+            Sort.ARTIST -> getAllAsyncSortedAArtDesc()
+            else -> getAllAsyncSortedNameDesc()
+        }
+    }
+
+    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY name ASC")
+    fun getAllAsyncSortedNameAsc(): Flow<List<AlbumEntity>>
+    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY name DESC")
+    fun getAllAsyncSortedNameDesc(): Flow<List<AlbumEntity>>
+    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY albumArtist ASC")
+    fun getAllAsyncSortedAArtAsc(): Flow<List<AlbumEntity>>
+    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY albumArtist DESC")
+    fun getAllAsyncSortedAArtDesc(): Flow<List<AlbumEntity>>
+    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY date ASC")
+    fun getAllAsyncSortedDateAsc(): Flow<List<AlbumEntity>>
+    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY date DESC")
+    fun getAllAsyncSortedDateDesc(): Flow<List<AlbumEntity>>
 }

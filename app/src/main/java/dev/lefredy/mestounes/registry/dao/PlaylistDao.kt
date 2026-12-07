@@ -13,6 +13,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists WHERE deleted = 0 ORDER BY owned DESC, name ASC")
     suspend fun getAll(): List<PlaylistEntity>
 
+    @Query("SELECT * FROM playlists WHERE id = :playlistId")
+    suspend fun get(playlistId: Long): PlaylistEntity?
+
     @Query("SELECT * FROM playlists ORDER BY owned DESC, name ASC")
     suspend fun getAllAndDeleted(): List<PlaylistEntity>
 

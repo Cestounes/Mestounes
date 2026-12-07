@@ -2,20 +2,16 @@ package dev.lefredy.mestounes.core
 
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.registry.entity.PlaylistEntity
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import java.util.UUID
 
-@Serializable
-class Playlist private constructor(
+class Playlist (
     var id: Long?,
-    var name: String,
-    val owned: Boolean,
-    @Transient var playlistRef: UUID? = null, // null if local only
-    var updatedAt: Long,
-    var deleted: Boolean,
-    @Transient var tracks: MutableList<Track>? = null
+    var name: String = "",
+    val owned: Boolean = true,
+    var playlistRef: UUID? = null, // null if local only
+    var updatedAt: Long = 0L,
+    var deleted: Boolean = false,
+    var tracks: MutableList<Track>? = null
 ) {
     constructor (playlistEntity: PlaylistEntity): this (
         playlistEntity.id,

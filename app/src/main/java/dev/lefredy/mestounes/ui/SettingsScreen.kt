@@ -119,7 +119,7 @@ fun SettingsScreenContent(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showQueueDialog by remember { mutableStateOf(false) }
 
-    BackHandler(onBack = onBack)
+//    BackHandler(onBack = onBack)
 
     Column(
         modifier = Modifier

@@ -1,6 +1,8 @@
 package dev.lefredy.mestounes.registry.dao
 
 import androidx.room3.*
+import dev.lefredy.mestounes.core.Order
+import dev.lefredy.mestounes.core.Sort
 import dev.lefredy.mestounes.registry.entity.*
 import kotlinx.coroutines.flow.Flow
 
@@ -21,5 +23,18 @@ interface ArtistDao {
     suspend fun getAll(): List<String>
     @Query("SELECT name FROM artists GROUP BY name")
     fun getAllAsync(): Flow<List<String>>
+
+    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC): Flow<List<String>> {
+        return if (order == Order.ASC) {
+            getAllAsyncSortedNameAsc()
+        } else {
+            getAllAsyncSortedNameDesc()
+        }
+    }
+
+    @Query("SELECT name FROM artists GROUP BY name ORDER BY name ASC")
+    fun getAllAsyncSortedNameAsc(): Flow<List<String>>
+    @Query("SELECT name FROM artists GROUP BY name ORDER BY name DESC")
+    fun getAllAsyncSortedNameDesc(): Flow<List<String>>
 
 }

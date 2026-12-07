@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +40,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lefredy.mestounes.core.Genre
+import dev.lefredy.mestounes.core.Order
+import dev.lefredy.mestounes.core.Sort
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.ui.component.SelectionBar
 import dev.lefredy.mestounes.ui.icons.Icons
@@ -52,44 +54,47 @@ enum class GenreSortOrder(val label: String) {
     DESCENDING("Z → A"),
 }
 
+fun orderLabel(order: Order) = when (order) {
+    Order.ASC -> "A → Z"
+    Order.DESC -> "Z → A"
+}
+
 @Composable
 fun GenreListView(
     onGenreClick: (Genre) -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val genresFlow = remember(context) {
-        LocalLibrary.require(context).getGenresAsync()
-    }
-    val genres by genresFlow.collectAsState(initial = emptyList())
-
     GenreListContent(
-        genres = genres,
         onGenreClick = onGenreClick,
     )
 }
 
 @Composable
 fun GenreListContent(
-    genres: List<Genre>,
     initialSelected: Set<Genre> = emptySet(),
     onGenreClick: (Genre) -> Unit = {},
     onPlayGenre: (Genre) -> Unit = {},
     onAddGenreToFavorites: (Genre) -> Unit = {},
 ) {
-    var sortOrder by remember { mutableStateOf(GenreSortOrder.ASCENDING) }
+    val context = LocalContext.current
+    var sortOrder by remember { mutableStateOf(Order.ASC) }
     var selectedGenres by remember { mutableStateOf(initialSelected) }
     val isSelectionMode = selectedGenres.isNotEmpty()
+
+    val genresFlow = remember(context, sortOrder) {
+        LocalLibrary.require(context).getGenresAsync(Sort.NAME, sortOrder)
+    }
+    val genres by genresFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     BackHandler(enabled = isSelectionMode) {
         selectedGenres = emptySet()
     }
 
-    val sortedGenres = remember(genres, sortOrder) {
-        when (sortOrder) {
-            GenreSortOrder.ASCENDING -> genres.sortedBy { it.name.lowercase() }
-            GenreSortOrder.DESCENDING -> genres.sortedByDescending { it.name.lowercase() }
-        }
-    }
+//    val sortedGenres = remember(genres, sortOrder) {
+//        when (sortOrder) {
+//            GenreSortOrder.ASCENDING -> genres.sortedBy { it.name.lowercase() }
+//            GenreSortOrder.DESCENDING -> genres.sortedByDescending { it.name.lowercase() }
+//        }
+//    }
 
     fun toggleSelection(genre: Genre) {
         selectedGenres = if (genre in selectedGenres) {
@@ -103,27 +108,27 @@ fun GenreListContent(
         AnimatedVisibility(visible = isSelectionMode) {
             SelectionBar(
                 selectedCount = selectedGenres.size,
-                totalCount = sortedGenres.size,
+                totalCount = genres.size,
                 onClearSelection = { selectedGenres = emptySet() },
-                onSelectAll = { selectedGenres = sortedGenres.toSet() },
+                onSelectAll = { selectedGenres = genres.toSet() },
             )
         }
 
-        if (!isSelectionMode && sortedGenres.isNotEmpty()) {
+        if (!isSelectionMode && genres.isNotEmpty()) {
             GenreListSortHeader(
-                genreCount = sortedGenres.size,
+                genreCount = genres.size,
                 sortOrder = sortOrder,
                 onToggleSort = {
-                    sortOrder = if (sortOrder == GenreSortOrder.ASCENDING) {
-                        GenreSortOrder.DESCENDING
+                    sortOrder = if (sortOrder == Order.ASC) {
+                        Order.DESC
                     } else {
-                        GenreSortOrder.ASCENDING
+                        Order.ASC
                     }
                 },
             )
         }
 
-        if (sortedGenres.isEmpty()) {
+        if (genres.isEmpty()) {
             GenreListEmptyState()
         } else {
             LazyColumn(
@@ -131,7 +136,7 @@ fun GenreListContent(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(sortedGenres, key = { it.name }) { genre ->
+                items(genres, key = { it.name }) { genre ->
                     GenreListItem(
                         genre = genre,
                         isSelected = genre in selectedGenres,
@@ -154,7 +159,7 @@ fun GenreListContent(
 @Composable
 private fun GenreListSortHeader(
     genreCount: Int,
-    sortOrder: GenreSortOrder,
+    sortOrder: Order,
     onToggleSort: () -> Unit,
 ) {
     Row(
@@ -170,7 +175,7 @@ private fun GenreListSortHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TextButton(onClick = onToggleSort) {
-            Text(text = "Sort: ${sortOrder.label}")
+            Text(text = "Sort: ${orderLabel(sortOrder)}")
         }
     }
 }
@@ -340,7 +345,7 @@ fun GenreListPreview() {
         Genre("ambient", 1),
     )
     PremierKotlinAppTheme {
-        GenreListContent(genres = sampleGenres)
+        GenreListContent()
     }
 }
 
@@ -355,7 +360,6 @@ fun GenreListSelectionPreview() {
     )
     PremierKotlinAppTheme {
         GenreListContent(
-            genres = sampleGenres,
             initialSelected = setOf(sampleGenres[0], sampleGenres[2]),
         )
     }

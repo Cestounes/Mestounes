@@ -12,21 +12,17 @@ import dev.lefredy.mestounes.modules.FileProvider
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import java.io.File
 import java.util.UUID
 
-@Serializable
-class Track private constructor (
+class Track (
     val path: String, // PRIMARY KEY, relative path to the root folder
-    @Contextual var trackId: UUID? = null, // LEGACY, server id (null means local only)
-    var title: String, // if missing, default to filename
-    val mediaLength: Long, // in millisecond
-    var artists: MutableList<Artist>, // if empty, shows "unknown" in UI
-    var album: String, // if missing, default to parent directory name
-    var albumArtist: Artist, // if missing, default to first item in artist list if available.
+    var trackId: UUID? = null, // LEGACY, server id (null means local only)
+    var title: String = path.split("/").last().replace(".mp3", ""), // if missing, default to filename
+    val mediaLength: Long = 0L, // in millisecond
+    var artists: MutableList<Artist> = mutableListOf(Artist.default), // if empty, shows "unknown" in UI
+    var album: String = "Unknown", // if missing, default to parent directory name
+    var albumArtist: Artist = Artist.default, // if missing, default to first item in artist list if available.
     var composer: String? = null, // if missing, default to albumArtist
     var date: Int? = null, // if null, shows "unknown" in UI
     var genres: MutableSet<Genre>? = null, // if empty, shows "unknown" in UI (null = not fetched yet)
@@ -34,8 +30,8 @@ class Track private constructor (
     var discNumber: Int = 0, // if missing, default to 0
     var comment: String = "", // can be empty. PS: comments are static to the original file and not user-defined
 ) {
-    @Transient private var mediaItem: MediaItem? = null // cache for playlist loading
-    @Transient private var mediaItemHashcode: Int = 0 // for cache invalidation
+    private var mediaItem: MediaItem? = null // cache for playlist loading
+    private var mediaItemHashcode: Int = 0 // for cache invalidation
 
     constructor (trackEntity: TrackWithArtist): this (
         trackEntity.track.path,
@@ -183,6 +179,8 @@ class Track private constructor (
     suspend fun save() {
         LocalLibrary.require().saveTrack(this)
     }
+
+    fun obtainAlbum(): Album = Album(album, albumArtist)
 
     fun artistsString() = artists.joinToString(", ", transform = Artist::name).let { if (it.trim() == "") null else it } ?: "Unknown"
     fun genreString() = genres?.joinToString(", ", transform = Genre::name)?.let { if (it.trim() == "") null else it } ?: "Unknown"

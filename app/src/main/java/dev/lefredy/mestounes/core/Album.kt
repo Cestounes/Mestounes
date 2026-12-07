@@ -2,19 +2,16 @@ package dev.lefredy.mestounes.core
 
 import dev.lefredy.mestounes.registry.LocalLibrary
 import kotlinx.coroutines.flow.Flow
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
-@Serializable
 class Album (
     val name: String,
-    val albumArtist: Artist,
+    val albumArtist: Artist = Artist.default,
 ) {
-    @Transient var trackCount: Int? = null
+    var trackCount: Int? = null
         private set
-    @Transient var date: Int? = null
+    var date: Int? = null
         private set
-    @Transient var totalLength: Long? = null
+    var totalLength: Long? = null
         private set
 
     constructor(
