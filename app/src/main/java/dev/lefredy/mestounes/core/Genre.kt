@@ -5,7 +5,11 @@ import dev.lefredy.mestounes.registry.LocalLibrary
 class Genre (
     val name: String,
     val trackCount: Int? = null,
-) {
+) : Favoritable {
+
+    override val favoriteRef = name
+    override val favoriteType = FavoriteType.GENRE
+
     constructor (genre: Map.Entry<String, Int>): this (
         genre.key,
         genre.value,
