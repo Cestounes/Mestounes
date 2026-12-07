@@ -20,8 +20,8 @@ class Album (
     constructor(
         name: String,
         albumArtist: Artist,
-        trackCount: Int? = null,
-        date: Int? = null,
+        trackCount: Int?,
+        date: Int?,
         totalLength: Long? = null,
     ) : this(name, albumArtist) {
         this.trackCount = trackCount

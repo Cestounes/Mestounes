@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,7 +77,7 @@ fun MainScreen(
     onStatsClick: () -> Unit = {},
     onSearchExecuted: (String) -> Unit = {},
 ) {
-    var currentTabIndex by remember { mutableIntStateOf(MainTab.Tracks.ordinal) }
+    var currentTabIndex by rememberSaveable { mutableIntStateOf(MainTab.Tracks.ordinal) }
 
     MainScreenContent(
         isLoggedIn = isLoggedIn,
