@@ -4,7 +4,12 @@ import dev.lefredy.mestounes.registry.LocalLibrary
 
 class Artist (
     val name: String
-) {
+) : Favoritable {
+
+
+    override val favoriteRef = name
+    override val favoriteType = FavoriteType.ARTIST
+
     constructor (artistItem: dev.lefredy.mestounes.registry.entity.ArtistItem): this (
         artistItem.name
     )

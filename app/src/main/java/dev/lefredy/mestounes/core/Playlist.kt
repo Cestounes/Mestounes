@@ -12,7 +12,11 @@ class Playlist (
     var updatedAt: Long = 0L,
     var deleted: Boolean = false,
     var tracks: MutableList<Track>? = null
-) {
+) : Favoritable {
+
+    override val favoriteRef get() = id?.toString().orEmpty()
+    override val favoriteType = FavoriteType.PLAYLIST
+  
     constructor (playlistEntity: PlaylistEntity): this (
         playlistEntity.id,
         playlistEntity.name,

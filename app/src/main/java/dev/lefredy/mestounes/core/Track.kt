@@ -29,9 +29,12 @@ class Track (
     var trackNumber: Int = 0, // if missing, default to 0
     var discNumber: Int = 0, // if missing, default to 0
     var comment: String = "", // can be empty. PS: comments are static to the original file and not user-defined
-) {
+) : Favoritable {
     private var mediaItem: MediaItem? = null // cache for playlist loading
     private var mediaItemHashcode: Int = 0 // for cache invalidation
+
+    override val favoriteRef = path
+    override val favoriteType = FavoriteType.TRACK
 
     constructor (trackEntity: TrackWithArtist): this (
         trackEntity.track.path,

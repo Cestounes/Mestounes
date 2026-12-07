@@ -9,6 +9,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 @JvmName("genreFromMap")
 private fun GenreAsync(emission: Map<String, Int>) = emission.map(::Genre)
@@ -160,4 +162,67 @@ class LocalLibrary private constructor(
         if (id == null || tracks == null) return
         libraryDatabase.playlistDao().replacePlaylistItems(id, tracks.mapIndexed { index, track -> PlaylistItem(id, track.path, index.toShort()) })
     }
+
+    suspend fun addFavorite(item: Favoritable) {
+        if (item.favoriteRef.isBlank()) return
+        libraryDatabase.favoriteDao().insert(
+            FavoriteEntity(ref = item.favoriteRef, type = item.favoriteType.dbValue)
+        )
+    }
+
+    suspend fun removeFavorite(item: Favoritable) {
+        if (item.favoriteRef.isBlank()) return
+        libraryDatabase.favoriteDao().delete(item.favoriteType.dbValue, item.favoriteRef)
+    }
+
+    suspend fun toggleFavorite(item: Favoritable): Boolean {
+        if (item.favoriteRef.isBlank()) return false
+        return libraryDatabase.favoriteDao().toggle(item.favoriteType.dbValue, item.favoriteRef)
+    }
+
+    suspend fun isFavorite(item: Favoritable): Boolean {
+        if (item.favoriteRef.isBlank()) return false
+        return libraryDatabase.favoriteDao().isFavorite(item.favoriteType.dbValue, item.favoriteRef)
+    }
+
+    fun isFavoriteAsync(item: Favoritable): Flow<Boolean> {
+        if (item.favoriteRef.isBlank()) return flowOf(false)
+        return libraryDatabase.favoriteDao().isFavoriteAsync(item.favoriteType.dbValue, item.favoriteRef)
+    }
+
+    private suspend fun resolveFavorite(entity: FavoriteEntity): Favoritable? {
+        return when (FavoriteType.fromDbValue(entity.type)) {
+            FavoriteType.TRACK -> getTrack(entity.ref)
+            FavoriteType.ALBUM -> Album.decodeFavoriteRef(entity.ref)?.let { (name, artist) ->
+                libraryDatabase.albumDao().getOrNull(name, artist)?.let(::Album)
+            }
+            FavoriteType.ARTIST -> Artist(entity.ref)
+            FavoriteType.GENRE -> Genre(entity.ref)
+            FavoriteType.PLAYLIST -> entity.ref.toLongOrNull()?.let { id ->
+                libraryDatabase.playlistDao().get(id)?.let(::Playlist)
+            }
+            null -> null
+        }
+    }
+
+    suspend fun getFavorites(): List<Favoritable> {
+        return libraryDatabase.favoriteDao().getAll().mapNotNull { resolveFavorite(it) }
+    }
+
+    fun getFavoritesAsync(): Flow<List<Favoritable>> {
+        return libraryDatabase.favoriteDao().getAllAsync().map { list ->
+            list.mapNotNull { resolveFavorite(it) }
+        }
+    }
+
+    suspend fun getFavoritesByType(type: FavoriteType): List<Favoritable> {
+        return libraryDatabase.favoriteDao().getByType(type.dbValue).mapNotNull { resolveFavorite(it) }
+    }
+
+    fun getFavoritesByTypeAsync(type: FavoriteType): Flow<List<Favoritable>> {
+        return libraryDatabase.favoriteDao().getByTypeAsync(type.dbValue).map { list ->
+            list.mapNotNull { resolveFavorite(it) }
+        }
+    }
+
 }
