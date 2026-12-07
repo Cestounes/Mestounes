@@ -32,9 +32,9 @@ interface ArtistDao {
         }
     }
 
-    @Query("SELECT name FROM artists GROUP BY name ORDER BY name ASC")
+    @Query("SELECT name FROM artists GROUP BY name ORDER BY name COLLATE NOCASE ASC")
     fun getAllAsyncSortedNameAsc(): Flow<List<String>>
-    @Query("SELECT name FROM artists GROUP BY name ORDER BY name DESC")
+    @Query("SELECT name FROM artists GROUP BY name ORDER BY name COLLATE NOCASE DESC")
     fun getAllAsyncSortedNameDesc(): Flow<List<String>>
 
 }

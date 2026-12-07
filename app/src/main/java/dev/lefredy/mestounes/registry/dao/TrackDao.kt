@@ -71,12 +71,12 @@ interface TrackDao {
         }
     }
 
-    @Query("SELECT * FROM tracks ORDER BY title ASC")
+    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE ASC")
     fun getAllAsyncSortedNameAsc(): Flow<List<TrackWithArtist>>
-    @Query("SELECT * FROM tracks ORDER BY title DESC")
+    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE DESC")
     fun getAllAsyncSortedNameDesc(): Flow<List<TrackWithArtist>>
-    @Query("SELECT * FROM tracks ORDER BY date ASC, title")
+    @Query("SELECT * FROM tracks ORDER BY date ASC, title COLLATE NOCASE")
     fun getAllAsyncSortedDateAsc(): Flow<List<TrackWithArtist>>
-    @Query("SELECT * FROM tracks ORDER BY date DESC, title")
+    @Query("SELECT * FROM tracks ORDER BY date DESC, title COLLATE NOCASE")
     fun getAllAsyncSortedDateDesc(): Flow<List<TrackWithArtist>>
 }

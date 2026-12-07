@@ -42,13 +42,13 @@ interface AlbumDao {
         }
     }
 
-    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY name ASC")
+    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY name COLLATE NOCASE ASC")
     fun getAllAsyncSortedNameAsc(): Flow<List<AlbumEntity>>
-    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY name DESC")
+    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY name COLLATE NOCASE DESC")
     fun getAllAsyncSortedNameDesc(): Flow<List<AlbumEntity>>
-    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY albumArtist ASC")
+    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY albumArtist COLLATE NOCASE ASC")
     fun getAllAsyncSortedAArtAsc(): Flow<List<AlbumEntity>>
-    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY albumArtist DESC")
+    @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY albumArtist COLLATE NOCASE DESC")
     fun getAllAsyncSortedAArtDesc(): Flow<List<AlbumEntity>>
     @Transaction @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks GROUP BY album, albumArtist ORDER BY date ASC")
     fun getAllAsyncSortedDateAsc(): Flow<List<AlbumEntity>>

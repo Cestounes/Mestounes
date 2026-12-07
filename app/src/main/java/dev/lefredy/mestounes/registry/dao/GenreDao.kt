@@ -35,8 +35,8 @@ interface GenreDao {
         }
     }
 
-    @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name ORDER BY name ASC")
+    @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name ORDER BY name COLLATE NOCASE ASC")
     fun getAllAsyncSortedNameAsc(): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
-    @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name ORDER BY name DESC")
+    @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name ORDER BY name COLLATE NOCASE DESC")
     fun getAllAsyncSortedNameDesc(): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
 }

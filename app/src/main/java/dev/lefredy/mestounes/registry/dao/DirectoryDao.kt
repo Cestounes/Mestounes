@@ -21,8 +21,8 @@ interface DirectoryDao {
         }
     }
 
-    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks GROUP BY directory ORDER BY directory ASC")
+    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks GROUP BY directory ORDER BY directory COLLATE NOCASE ASC")
     fun getAllAsyncSortedAsc(): Flow<List<DirectoryEntity>>
-    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks GROUP BY directory ORDER BY directory DESC")
+    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks GROUP BY directory ORDER BY directory COLLATE NOCASE DESC")
     fun getAllAsyncSortedDesc(): Flow<List<DirectoryEntity>>
 }
