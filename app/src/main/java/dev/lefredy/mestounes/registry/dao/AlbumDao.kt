@@ -25,4 +25,7 @@ interface AlbumDao {
     suspend fun getArtists(): List<String>
     @Query("SELECT albumArtist FROM tracks GROUP BY albumArtist ORDER BY albumArtist")
     fun getArtistsAsync(): Flow<List<String>>
+
+    @Query("SELECT album AS name, albumArtist, COUNT(*) AS trackCount, MAX(date) AS date, SUM(mediaLength) AS totalLength FROM tracks WHERE album = :name AND albumArtist = :albumArtist GROUP BY album, albumArtist")
+    suspend fun getOrNull(name: String, albumArtist: String): AlbumEntity?
 }
