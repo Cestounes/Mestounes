@@ -2,6 +2,9 @@ package dev.lefredy.mestounes.storage
 
 import android.content.Context
 import dev.lefredy.mestounes.modules.validateServerAddress
+import dev.lefredy.mestounes.ui.AlbumSortOption
+import dev.lefredy.mestounes.ui.AlbumViewMode
+import dev.lefredy.mestounes.ui.SortDirection
 
 enum class ThemeMode(val label: String) {
     SYSTEM("System default"),
@@ -63,11 +66,41 @@ class SettingsPreferences(
         stockage.sauvegarder(KEY_WIFI_ONLY_SYNC, enabled.toString())
     }
 
+    fun getAlbumViewMode(): AlbumViewMode {
+        val saved = stockage.charger(KEY_ALBUM_VIEW_MODE, AlbumViewMode.BIG_GRID.name)
+        return AlbumViewMode.entries.find { it.name == saved } ?: AlbumViewMode.BIG_GRID
+    }
+
+    fun setAlbumViewMode(mode: AlbumViewMode) {
+        stockage.sauvegarder(KEY_ALBUM_VIEW_MODE, mode.name)
+    }
+
+    fun getAlbumSortOption(): AlbumSortOption {
+        val saved = stockage.charger(KEY_ALBUM_SORT_OPTION, AlbumSortOption.NAME.name)
+        return AlbumSortOption.entries.find { it.name == saved } ?: AlbumSortOption.NAME
+    }
+
+    fun setAlbumSortOption(option: AlbumSortOption) {
+        stockage.sauvegarder(KEY_ALBUM_SORT_OPTION, option.name)
+    }
+
+    fun getAlbumSortDirection(): SortDirection {
+        val saved = stockage.charger(KEY_ALBUM_SORT_DIRECTION, SortDirection.Ascending.name)
+        return SortDirection.entries.find { it.name == saved } ?: SortDirection.Ascending
+    }
+
+    fun setAlbumSortDirection(direction: SortDirection) {
+        stockage.sauvegarder(KEY_ALBUM_SORT_DIRECTION, direction.name)
+    }
+
     companion object {
         private const val KEY_SERVER_ADDRESS = "settings_server_address"
         private const val KEY_THEME_MODE = "settings_theme_mode"
         private const val KEY_QUEUE_BEHAVIOR = "settings_queue_behavior"
         private const val KEY_WIFI_ONLY_SYNC = "settings_wifi_only_sync"
+        private const val KEY_ALBUM_VIEW_MODE = "album_list_view_mode"
+        private const val KEY_ALBUM_SORT_OPTION = "album_list_sort_option"
+        private const val KEY_ALBUM_SORT_DIRECTION = "album_list_sort_direction"
         private const val LEGACY_PLACEHOLDER_SERVER_ADDRESS = "https://mestounes.example.com"
         const val DEFAULT_SERVER_ADDRESS = "https://lestounes.lefredy.dev"
     }
