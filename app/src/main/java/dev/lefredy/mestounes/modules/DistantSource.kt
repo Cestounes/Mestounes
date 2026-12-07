@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.core.content.ContextCompat
 import dev.lefredy.mestounes.DistantSourceService
+import dev.lefredy.mestounes.storage.SettingsPreferences
 import dev.lefredy.mestounes.storage.Stockage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +69,7 @@ class DistantSource private constructor(val context: Context) {
     )
 
     private val stockage by lazy { Stockage(context) }
+    private val settings by lazy { SettingsPreferences(context) }
 
     var lastUpdate: Long
         get() = try {
@@ -82,9 +84,9 @@ class DistantSource private constructor(val context: Context) {
 
     val baseUrl: String
         get() = try {
-            stockage.charger("settings_server_address", "https://lestounes.lefredy.dev").trimEnd('/')
+            settings.getServerAddress().trimEnd('/').ifBlank { SettingsPreferences.DEFAULT_SERVER_ADDRESS }
         } catch (_: Exception) {
-            "https://lestounes.lefredy.dev"
+            SettingsPreferences.DEFAULT_SERVER_ADDRESS
         }
 
     fun resetLastUpdate() {
@@ -97,8 +99,16 @@ class DistantSource private constructor(val context: Context) {
         return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
     }
 
+    fun canSync(): Boolean {
+        val wifiOnly = try { settings.isWifiOnlySync() } catch (_: Exception) { true }
+        if (wifiOnly) return isOnWifi()
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
     fun onStartup() {
-        if (!isOnWifi()) return
+        if (!canSync()) return
         try {
             ContextCompat.startForegroundService(context, Intent(context, DistantSourceService::class.java))
         } catch (e: Exception) {
@@ -109,7 +119,7 @@ class DistantSource private constructor(val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun syncLibrary(): String? {
-        if (!isOnWifi()) return null
+        if (!canSync()) return null
         val since = lastUpdate
         val syncStartedAt = System.currentTimeMillis()
         val musicRoot = File("/storage/emulated/0/Music")

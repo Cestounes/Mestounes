@@ -23,6 +23,8 @@ import androidx.core.content.ContextCompat
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import dev.lefredy.mestounes.modules.AuthManager
+import dev.lefredy.mestounes.modules.DistantSource
 import dev.lefredy.mestounes.modules.FileProvider
 import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.registry.LocalLibrary
@@ -35,6 +37,7 @@ class MainActivity : ComponentActivity() {
     private var mediaPlayer: MediaPlayer? = null
     private var localLibrary: LocalLibrary? = null
     private var fileProvider: FileProvider? = null
+    private var distantSource: DistantSource? = null
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val controller: MediaController?
@@ -103,6 +106,7 @@ class MainActivity : ComponentActivity() {
         mediaPlayer = MediaPlayer.require()
         localLibrary = LocalLibrary.require(applicationContext)
         fileProvider = FileProvider.require(applicationContext)
+        distantSource = DistantSource.require(applicationContext)
 
         val sessionToken = SessionToken(this, ComponentName(this, MediaService::class.java))
         controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
@@ -115,6 +119,10 @@ class MainActivity : ComponentActivity() {
 
         localLibrary = LocalLibrary.require(applicationContext)
         fileProvider = FileProvider.require(applicationContext)
+        val authManager = AuthManager.require(applicationContext)
+        if (authManager.session.value.isLoggedIn) {
+            DistantSource.require(applicationContext).onStartup()
+        }
 
         // Au lancement de l'application, demande l'autorisation de lire les musiques si on ne l'a pas encore
         if (!checkAudioPermission()) {

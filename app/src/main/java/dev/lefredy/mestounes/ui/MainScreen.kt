@@ -30,7 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +47,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import dev.lefredy.mestounes.R
+import dev.lefredy.mestounes.core.Album
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.storage.ThemeMode
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
@@ -68,6 +71,7 @@ fun MainScreen(
     playerSheetProxy: PlayerSheetProxy,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     isLoggedIn: Boolean = false,
+    username: String? = null,
     onThemeModeChange: (ThemeMode) -> Unit = {},
     onLoginClick: () -> Unit = {},
     onSignInClick: () -> Unit = {},
@@ -77,19 +81,30 @@ fun MainScreen(
     onSearchExecuted: (String) -> Unit = {},
 ) {
     var showSettingsScreen by remember { mutableStateOf(false) }
+    var selectedAlbum by remember { mutableStateOf<Album?>(null) }
+    var currentTabIndex by remember { mutableIntStateOf(MainTab.Tracks.ordinal) }
+    val activeAlbum = selectedAlbum
     if (showSettingsScreen) {
         SettingsScreen(
             themeMode = themeMode,
             isLoggedIn = isLoggedIn,
+            username = username,
             onThemeModeChange = onThemeModeChange,
             onLoginClick = onLoginClick,
             onSignInClick = onSignInClick,
             onLogoutClick = onLogoutClick,
             onBack = { showSettingsScreen = false },
         )
+    } else if (activeAlbum != null) {
+        AlbumView(
+            album = activeAlbum,
+            onBack = { selectedAlbum = null },
+        )
     } else {
         MainScreenContent(
             isLoggedIn = isLoggedIn,
+            initialPage = currentTabIndex,
+            onPageChanged = { currentTabIndex = it },
             onLoginClick = onLoginClick,
             onSignInClick = onSignInClick,
             onLogoutClick = onLogoutClick,
@@ -105,9 +120,9 @@ fun MainScreen(
                     Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
                 } // TODO: Issue #9 - PlaylistList view
                 MainTab.Artists -> ArtistListView()
-                MainTab.Albums -> TabPlaceholderView(tab.title) {
-                    Icons.Album(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-                } // TODO: Issue #7 - AlbumList view
+                MainTab.Albums -> AlbumListView(
+                    onAlbumClick = { selectedAlbum = it },
+                )
                 MainTab.Tracks -> TrackListScreen()
 
                 MainTab.Genres -> GenreListView(
@@ -132,6 +147,8 @@ fun MainScreen(
 @Composable
 fun MainScreenContent(
     isLoggedIn: Boolean = false,
+    initialPage: Int = MainTab.Tracks.ordinal,
+    onPageChanged: (Int) -> Unit = {},
     onLoginClick: () -> Unit = {},
     onSignInClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
@@ -141,8 +158,13 @@ fun MainScreenContent(
     tabContent: @Composable (MainTab) -> Unit,
 ) {
     val tabs = MainTab.entries
-    val pagerState = rememberPagerState(initialPage = 3) { tabs.size }
+    val safeInitialPage = initialPage.coerceIn(0, tabs.lastIndex)
+    val pagerState = rememberPagerState(initialPage = safeInitialPage) { tabs.size }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(pagerState.currentPage) {
+        onPageChanged(pagerState.currentPage)
+    }
 
     var isSearchOpen by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -284,7 +306,7 @@ fun MainTopBar(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Sign In") },
+                            text = { Text("Sign Up") },
                             onClick = {
                                 menuExpanded = false
                                 onSignInClick()
