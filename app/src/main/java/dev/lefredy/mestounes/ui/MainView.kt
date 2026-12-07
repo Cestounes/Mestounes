@@ -20,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import dev.lefredy.mestounes.core.Genre
 import dev.lefredy.mestounes.storage.SettingsPreferences
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
@@ -53,10 +54,10 @@ fun MainView() {
                             },
                         )
                     }
-                    composable<GenreRoute> { backStackEntry ->
-                        val route = backStackEntry.toRoute<GenreRoute>()
+                    composable<Genre> { backStackEntry ->
+                        val genre = backStackEntry.toRoute<Genre>()
                         GenreView(
-                            genreName = route.genreName,
+                            genreName = genre.name,
                             onBack = {
                                 if (navController.previousBackStackEntry != null) {
                                     navController.popBackStack()

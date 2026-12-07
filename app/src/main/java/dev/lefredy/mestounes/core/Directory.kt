@@ -2,12 +2,13 @@ package dev.lefredy.mestounes.core
 
 import dev.lefredy.mestounes.registry.LocalLibrary
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Serializable
 class Directory (
     val directory: String,
 ) {
-    var trackCount: Int? = null
+    @Transient var trackCount: Int? = null
 
     constructor(
         directory: String,

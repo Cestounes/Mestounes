@@ -4,6 +4,7 @@ import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.registry.entity.PlaylistEntity
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import java.util.UUID
 
 @Serializable
@@ -11,10 +12,10 @@ class Playlist private constructor(
     var id: Long?,
     var name: String,
     val owned: Boolean,
-    @Contextual var playlistRef: UUID?, // null if local only
+    @Transient var playlistRef: UUID? = null, // null if local only
     var updatedAt: Long,
     var deleted: Boolean,
-    var tracks: MutableList<Track>? = null
+    @Transient var tracks: MutableList<Track>? = null
 ) {
     constructor (playlistEntity: PlaylistEntity): this (
         playlistEntity.id,

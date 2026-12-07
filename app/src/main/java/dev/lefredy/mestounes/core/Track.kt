@@ -14,6 +14,7 @@ import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import java.io.File
 import java.util.UUID
 
@@ -33,8 +34,8 @@ class Track private constructor (
     var discNumber: Int = 0, // if missing, default to 0
     var comment: String = "", // can be empty. PS: comments are static to the original file and not user-defined
 ) {
-    private var mediaItem: MediaItem? = null // cache for playlist loading
-    private var mediaItemHashcode: Int = 0 // for cache invalidation
+    @Transient private var mediaItem: MediaItem? = null // cache for playlist loading
+    @Transient private var mediaItemHashcode: Int = 0 // for cache invalidation
 
     constructor (trackEntity: TrackWithArtist): this (
         trackEntity.track.path,

@@ -113,7 +113,7 @@ fun MainScreen(
                 MainTab.Genres -> GenreListView(
                     onGenreClick = { genre ->
                         if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
-                            navController.navigate(GenreRoute(genre.name)) {
+                            navController.navigate(genre) {
                                 launchSingleTop = true
                             }
                         }
