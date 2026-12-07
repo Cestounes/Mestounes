@@ -14,7 +14,7 @@ class Playlist private constructor(
     var tracks: MutableList<Track>?
 ) : Favoritable {
 
-    override val favoriteRef get() = id.toString()
+    override val favoriteRef get() = id?.toString().orEmpty()
     override val favoriteType = FavoriteType.PLAYLIST
 
     constructor (playlistEntity: PlaylistEntity): this (

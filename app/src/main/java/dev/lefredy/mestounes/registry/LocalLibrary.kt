@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 @JvmName("genreFromMap")
 private fun GenreAsync(emission: Map<String, Int>) = emission.map(::Genre)
@@ -157,30 +158,29 @@ class LocalLibrary private constructor(
     }
 
     suspend fun addFavorite(item: Favoritable) {
+        if (item.favoriteRef.isBlank()) return
         libraryDatabase.favoriteDao().insert(
             FavoriteEntity(ref = item.favoriteRef, type = item.favoriteType.dbValue)
         )
     }
 
     suspend fun removeFavorite(item: Favoritable) {
+        if (item.favoriteRef.isBlank()) return
         libraryDatabase.favoriteDao().delete(item.favoriteType.dbValue, item.favoriteRef)
     }
 
     suspend fun toggleFavorite(item: Favoritable): Boolean {
-        return if (isFavorite(item)) {
-            removeFavorite(item)
-            false
-        } else {
-            addFavorite(item)
-            true
-        }
+        if (item.favoriteRef.isBlank()) return false
+        return libraryDatabase.favoriteDao().toggle(item.favoriteType.dbValue, item.favoriteRef)
     }
 
     suspend fun isFavorite(item: Favoritable): Boolean {
+        if (item.favoriteRef.isBlank()) return false
         return libraryDatabase.favoriteDao().isFavorite(item.favoriteType.dbValue, item.favoriteRef)
     }
 
     fun isFavoriteAsync(item: Favoritable): Flow<Boolean> {
+        if (item.favoriteRef.isBlank()) return flowOf(false)
         return libraryDatabase.favoriteDao().isFavoriteAsync(item.favoriteType.dbValue, item.favoriteRef)
     }
 

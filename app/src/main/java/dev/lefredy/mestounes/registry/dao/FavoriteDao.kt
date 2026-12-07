@@ -4,6 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import androidx.room3.Transaction
 import dev.lefredy.mestounes.registry.entity.FavoriteEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -35,4 +36,15 @@ interface FavoriteDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE type = :type AND ref = :ref)")
     fun isFavoriteAsync(type: String, ref: String): Flow<Boolean>
+
+    @Transaction
+    suspend fun toggle(type: String, ref: String): Boolean {
+        return if (isFavorite(type, ref)) {
+            delete(type, ref)
+            false
+        } else {
+            insert(FavoriteEntity(ref = ref, type = type))
+            true
+        }
+    }
 }
