@@ -4,19 +4,19 @@ import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.registry.entity.PlaylistEntity
 import java.util.UUID
 
-class Playlist private constructor(
+class Playlist (
     var id: Long?,
-    var name: String,
-    val owned: Boolean,
-    var playlistRef: UUID?, // null if local only
-    var updatedAt: Long,
-    var deleted: Boolean,
-    var tracks: MutableList<Track>?
+    var name: String = "",
+    val owned: Boolean = true,
+    var playlistRef: UUID? = null, // null if local only
+    var updatedAt: Long = 0L,
+    var deleted: Boolean = false,
+    var tracks: MutableList<Track>? = null
 ) : Favoritable {
 
     override val favoriteRef get() = id?.toString().orEmpty()
     override val favoriteType = FavoriteType.PLAYLIST
-
+  
     constructor (playlistEntity: PlaylistEntity): this (
         playlistEntity.id,
         playlistEntity.name,

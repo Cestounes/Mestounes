@@ -4,8 +4,16 @@ import dev.lefredy.mestounes.registry.LocalLibrary
 
 class Directory (
     val directory: String,
-    val trackCount: Int,
 ) {
+    var trackCount: Int? = null
+
+    constructor(
+        directory: String,
+        trackCount: Int,
+    ) : this(directory) {
+        this.trackCount = trackCount
+    }
+
     constructor (directoryEntity: dev.lefredy.mestounes.registry.entity.DirectoryEntity): this (
         directoryEntity.directory,
         directoryEntity.trackCount,

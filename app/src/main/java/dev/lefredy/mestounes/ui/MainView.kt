@@ -1,9 +1,10 @@
 package dev.lefredy.mestounes.ui
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -19,12 +20,67 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import dev.lefredy.mestounes.modules.AuthManager
-import dev.lefredy.mestounes.storage.SettingsPreferences
-import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import dev.lefredy.mestounes.core.Album
+import dev.lefredy.mestounes.core.Artist
+import dev.lefredy.mestounes.core.Directory
+import dev.lefredy.mestounes.core.Genre
+import dev.lefredy.mestounes.core.Playlist
+import dev.lefredy.mestounes.core.Track
+import dev.lefredy.mestounes.modules.AuthManager
+import dev.lefredy.mestounes.registry.LocalLibrary
+import dev.lefredy.mestounes.storage.SettingsPreferences
+import dev.lefredy.mestounes.ui.GenreRoute
 import dev.lefredy.mestounes.ui.icons.Icons
+import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import kotlinx.serialization.Serializable
 import kotlinx.coroutines.delay
+
+@Serializable
+object MainRoute
+
+@Serializable
+object SettingsRoute
+
+@Serializable
+data class AlbumRoute(val name: String, val artist: String) {
+    constructor(album: Album) : this(album.name, album.albumArtist.name)
+    fun toAlbum() = Album(name, Artist(artist))
+}
+
+@Serializable
+data class ArtistRoute(val name: String) {
+    constructor(artist: Artist) : this(artist.name)
+    fun toArtist() = Artist(name)
+}
+
+@Serializable
+data class GenreRoute(val name: String) {
+    constructor(genre: Genre) : this(genre.name)
+    fun toGenre() = Genre(name)
+}
+
+@Serializable
+data class PlaylistRoute(val id: Long?) {
+    constructor(playlist: Playlist) : this(playlist.id)
+    fun toPlaylist() = Playlist(id)
+}
+
+@Serializable
+data class TrackDetailRoute(val path: String) {
+    constructor(track: Track) : this(track.path)
+    fun toTrack() = Track(path)
+}
+
+@Serializable
+data class DirectoryRoute(val directory: String) {
+    constructor(directory: Directory) : this(directory.directory)
+    fun toDirectory() = Directory(directory)
+}
+
 
 @Composable
 fun MainView() {
@@ -48,21 +104,100 @@ fun MainView() {
     PremierKotlinAppTheme(themeMode = currentThemeMode) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
             PlayerScreen(screenPaddingValues = innerPadding) { playerSheetProxy ->
-                Box {
-                    MainScreen(
-                        navController = navController,
-                        playerSheetProxy = playerSheetProxy,
-                        themeMode = currentThemeMode,
-                        isLoggedIn = session.isLoggedIn,
-                        username = session.username,
-                        onThemeModeChange = { newMode ->
-                            currentThemeMode = newMode
-                            preferences.setThemeMode(newMode)
-                        },
-                        onLoginClick = { authDialogMode = AuthDialogMode.LOGIN },
-                        onSignInClick = { authDialogMode = AuthDialogMode.SIGN_UP },
-                        onLogoutClick = { authManager.logout() },
-                    )
+                NavHost(
+                    navController = navController,
+                    startDestination = MainRoute,
+                    enterTransition = { slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Left,
+                        tween(TRANSITION_TWEEN_DURATION)
+                    ) },
+                    exitTransition = { slideOutOfContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Left,
+                        tween(TRANSITION_TWEEN_DURATION),
+                        targetOffset = { it / 4 }
+                    ) },
+                    popEnterTransition = { slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Right,
+                        tween(TRANSITION_TWEEN_DURATION),
+                        initialOffset = { it / 4 }
+                    ) },
+                    popExitTransition = { slideOutOfContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Right,
+                        tween(TRANSITION_TWEEN_DURATION)
+                    ) },
+                    predictivePopEnterTransition = { slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Right,
+                        tween(TRANSITION_TWEEN_DURATION),
+                        initialOffset = { it / 4 }
+                    ) },
+                    predictivePopExitTransition = { slideOutOfContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Right,
+                        tween(TRANSITION_TWEEN_DURATION)
+                    ) }
+                ) {
+                    composable<MainRoute> {
+                        MainScreen(
+                            navController = navController,
+                            isLoggedIn = session.isLoggedIn,
+                            onLoginClick = { authDialogMode = AuthDialogMode.LOGIN },
+                            onSignInClick = { authDialogMode = AuthDialogMode.SIGN_UP },
+                            onLogoutClick = { authManager.logout() },
+                            onSettingsClick = {
+                                navController.navigate(SettingsRoute) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+                    composable<SettingsRoute> {
+                        SettingsScreen(
+                            themeMode = currentThemeMode,
+                            isLoggedIn = session.isLoggedIn,
+                            username = session.username,
+                            onThemeModeChange = { newMode ->
+                                currentThemeMode = newMode
+                                preferences.setThemeMode(newMode)
+                            },
+                            onLoginClick = { authDialogMode = AuthDialogMode.LOGIN },
+                            onSignInClick = { authDialogMode = AuthDialogMode.SIGN_UP },
+                            onLogoutClick = { authManager.logout() },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable<GenreRoute> { backStackEntry ->
+                        val genre = backStackEntry.toRoute<GenreRoute>().toGenre() // complete object
+                        GenreView(
+                            genreName = genre.name,
+                            onBack = {
+                                if (navController.previousBackStackEntry != null) {
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
+                    }
+                    composable<ArtistRoute> { backStateEntry ->
+                        val artist = backStateEntry.toRoute<ArtistRoute>().toArtist() // complete object
+                    }
+                    composable<AlbumRoute> { backStateEntry ->
+                        val album = backStateEntry.toRoute<AlbumRoute>().toAlbum() // complete object
+                        AlbumView(
+                            album = album,
+                            onBack = {
+                                if (navController.previousBackStackEntry != null) {
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
+                    }
+                    composable<DirectoryRoute> { backStateEntry ->
+                        val directory = backStateEntry.toRoute<DirectoryRoute>().toDirectory() // complete object
+                    }
+                    composable<PlaylistRoute> { backStateEntry ->
+                        val playlist = backStateEntry.toRoute<PlaylistRoute>().toPlaylist() // incomplete object
+                    }
+                    composable<TrackDetailRoute> { backStateEntry ->
+                        val track = backStateEntry.toRoute<TrackDetailRoute>().toTrack() // incomplete object
+                    }
                 }
             }
         }
@@ -79,7 +214,6 @@ fun MainView() {
         }
     }
 }
-
 
 @Composable
 fun SearchInputBar(
@@ -99,16 +233,12 @@ fun SearchInputBar(
     OutlinedTextField(
         value = searchQuery,
         onValueChange = { searchQuery = it },
-        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp),
         label = {
             Text(label)
         },
-//        leadingIcon = {
-//            Icon(
-//                painter = painterResource(R.drawable.search_24px),
-//                contentDescription = "Search Icon"
-//            )
-//        },
         trailingIcon = {
             // Clickable search button icon on the right side of the text input
             IconButton(onClick = executeSearch) {
@@ -124,10 +254,3 @@ fun SearchInputBar(
         singleLine = true
     )
 }
-
-//@Preview(showBackground = true)
-//@Composable
-//fun MainViewPreview() {
-//    val ui = MainView()
-//    ui.Compose()
-//}

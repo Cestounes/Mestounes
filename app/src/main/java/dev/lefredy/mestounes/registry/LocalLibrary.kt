@@ -3,6 +3,7 @@ package dev.lefredy.mestounes.registry
 import androidx.room3.Room
 import androidx.room3.Transaction
 import dev.lefredy.mestounes.core.*
+import dev.lefredy.mestounes.core.Playlist
 import dev.lefredy.mestounes.registry.entity.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -73,6 +74,7 @@ class LocalLibrary private constructor(
 
     suspend fun getTracks() = libraryDatabase.trackDao().getAll().map(::Track)
     fun getTracksAsync() = libraryDatabase.trackDao().getAllAsync().map(::TrackAsync)
+    fun getTracksAsync(sort: Sort, order: Order) = libraryDatabase.trackDao().getAllAsyncSorted(sort, order).map(::TrackAsync)
 
     suspend fun getTrack(path: String) = libraryDatabase.trackDao().get(path)?.let(::Track)
     fun getTrackAsync(path: String) = libraryDatabase.trackDao().getAsync(path).map{it?.let(::Track)}
@@ -91,12 +93,14 @@ class LocalLibrary private constructor(
 
     suspend fun getAlbums() = libraryDatabase.albumDao().getAll().map(::Album)
     fun getAlbumsAsync() = libraryDatabase.albumDao().getAllAsync().map(::AlbumAsync)
+    fun getAlbumsAsync(sort: Sort, order: Order) = libraryDatabase.albumDao().getAllAsyncSorted(sort, order).map(::AlbumAsync)
 
     suspend fun getAlbum(name: String, albumArtist: Artist) = Album(libraryDatabase.albumDao().get(name, albumArtist.name))
     fun getAlbumAsync(name: String, albumArtist: Artist) = libraryDatabase.albumDao().getAsync(name, albumArtist.name).map(::Album)
 
     suspend fun getArtists() = libraryDatabase.artistDao().getAll().map(::Artist)
     fun getArtistsAsync() = libraryDatabase.artistDao().getAllAsync().map(::ArtistAsync)
+    fun getArtistsAsync(sort: Sort, order: Order) = libraryDatabase.artistDao().getAllAsyncSorted(sort, order).map(::ArtistAsync)
 
     suspend fun getArtistsFromTrack(track: Track) = libraryDatabase.artistDao().getFromTrack(track.path).map(::Artist)
     fun getArtistsFromTrackAsync(track: Track) = libraryDatabase.artistDao().getFromTrackAsync(track.path).map(::ArtistAsync)
@@ -112,6 +116,7 @@ class LocalLibrary private constructor(
 
     suspend fun getGenres() = libraryDatabase.genreDao().getAll().map(::Genre)
     fun getGenresAsync() = libraryDatabase.genreDao().getAllAsync().map(::GenreAsync)
+    fun getGenresAsync(sort: Sort, order: Order) = libraryDatabase.genreDao().getAllAsyncSorted(sort, order).map(::GenreAsync)
 
     suspend fun getTrackGenres(track: Track) = libraryDatabase.genreDao().getFromTrack(track.path).map(::Genre).toSet()
     fun getTrackGenresAsync(track: Track) = libraryDatabase.genreDao().getFromTrackAsync(track.path).map(::GenreAsync).map{it.toSet()}
@@ -121,7 +126,7 @@ class LocalLibrary private constructor(
 
     suspend fun getDirectories() = libraryDatabase.directoryDao().getAll().map(::Directory)
     fun getDirectoriesAsync() = libraryDatabase.directoryDao().getAllAsync().map(::DirectoryAsync)
-
+    fun getDirectoriesAsync(sort: Sort, order: Order) = libraryDatabase.directoryDao().getAllAsyncSorted(sort, order).map(::DirectoryAsync)
     suspend fun getTracksByDirectory(directory: Directory) = libraryDatabase.trackDao().getByDirectory(directory.directory).map(::Track)
     fun getTracksByDirectoryAsync(directory: Directory) = libraryDatabase.trackDao().getByDirectoryAsync(directory.directory).map(::TrackAsync)
 
@@ -139,6 +144,7 @@ class LocalLibrary private constructor(
 
     suspend fun getPlaylistsWithDeleted() = libraryDatabase.playlistDao().getAllAndDeleted().map(::Playlist)
 
+    suspend fun getPlaylist(id: Long?): Playlist? = id?.let{ libraryDatabase.playlistDao().get(it) }?.let(::Playlist)
     suspend fun getPlaylistTracks(playlist: Playlist) = playlist.id?.let{libraryDatabase.playlistDao().getPlaylistTracks(it).map(::Track)} ?: listOf()
 
     suspend fun flushDeletedPlaylists() {

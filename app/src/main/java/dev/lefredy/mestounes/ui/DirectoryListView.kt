@@ -243,7 +243,7 @@ fun DirectoryListItem(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val displayPath = sanitizeDirectoryPath(directory.directory)
-    val safeCount = directory.trackCount.coerceAtLeast(0)
+    val safeCount = (directory.trackCount ?: 0).coerceAtLeast(0)
     val trackCountText = if (safeCount == 1) "1 track" else "$safeCount tracks"
     val rowShape = RoundedCornerShape(12.dp)
     val rowBackground = if (isSelected) {

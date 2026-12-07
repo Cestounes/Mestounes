@@ -1,6 +1,8 @@
 package dev.lefredy.mestounes.registry.dao
 
 import androidx.room3.*
+import dev.lefredy.mestounes.core.Order
+import dev.lefredy.mestounes.core.Sort
 import dev.lefredy.mestounes.registry.entity.*
 import kotlinx.coroutines.flow.Flow
 
@@ -24,4 +26,17 @@ interface GenreDao {
     suspend fun getAll(): Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>
     @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name")
     fun getAllAsync(): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
+
+    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC): Flow<Map<String, Int>> {
+        return if (order == Order.ASC) {
+            getAllAsyncSortedNameAsc()
+        } else {
+            getAllAsyncSortedNameDesc()
+        }
+    }
+
+    @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name ORDER BY name COLLATE NOCASE ASC")
+    fun getAllAsyncSortedNameAsc(): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
+    @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name ORDER BY name COLLATE NOCASE DESC")
+    fun getAllAsyncSortedNameDesc(): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
 }

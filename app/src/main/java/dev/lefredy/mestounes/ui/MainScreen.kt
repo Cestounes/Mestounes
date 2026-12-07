@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.storage.ThemeMode
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import kotlinx.coroutines.launch
+import androidx.navigation.NavDestination.Companion.hasRoute
 
 enum class MainTab(val title: String) {
     // Discovery("Discovery"), // Skipped for now (Issue #5)
@@ -67,11 +69,7 @@ enum class MainTab(val title: String) {
 @Composable
 fun MainScreen(
     navController: NavHostController,
-    playerSheetProxy: PlayerSheetProxy,
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
     isLoggedIn: Boolean = false,
-    username: String? = null,
-    onThemeModeChange: (ThemeMode) -> Unit = {},
     onLoginClick: () -> Unit = {},
     onSignInClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
@@ -79,58 +77,43 @@ fun MainScreen(
     onStatsClick: () -> Unit = {},
     onSearchExecuted: (String) -> Unit = {},
 ) {
-    var showSettingsScreen by remember { mutableStateOf(false) }
-    var selectedAlbum by remember { mutableStateOf<Album?>(null) }
-    var currentTabIndex by remember { mutableIntStateOf(MainTab.Tracks.ordinal) }
-    val activeAlbum = selectedAlbum
-    if (showSettingsScreen) {
-        SettingsScreen(
-            themeMode = themeMode,
-            isLoggedIn = isLoggedIn,
-            username = username,
-            onThemeModeChange = onThemeModeChange,
-            onLoginClick = onLoginClick,
-            onSignInClick = onSignInClick,
-            onLogoutClick = onLogoutClick,
-            onBack = { showSettingsScreen = false },
-        )
-    } else if (activeAlbum != null) {
-        AlbumView(
-            album = activeAlbum,
-            onBack = { selectedAlbum = null },
-        )
-    } else {
-        MainScreenContent(
-            isLoggedIn = isLoggedIn,
-            initialPage = currentTabIndex,
-            onPageChanged = { currentTabIndex = it },
-            onLoginClick = onLoginClick,
-            onSignInClick = onSignInClick,
-            onLogoutClick = onLogoutClick,
-            onSettingsClick = {
-                showSettingsScreen = true
-                onSettingsClick()
-            },
-            onStatsClick = onStatsClick,
-            onSearchExecuted = onSearchExecuted,
-        ) { tab ->
-            when (tab) {
-                MainTab.Playlist -> TabPlaceholderView(tab.title) {
-                    Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-                } // TODO: Issue #9 - PlaylistList view
-                MainTab.Artists -> ArtistListView()
-                MainTab.Albums -> AlbumListView(
-                    onAlbumClick = { selectedAlbum = it },
-                )
-                MainTab.Tracks -> TrackListScreen()
+    var currentTabIndex by rememberSaveable { mutableIntStateOf(MainTab.Tracks.ordinal) }
 
-                MainTab.Genres -> GenreListView()
-                MainTab.Tags -> TabPlaceholderView(tab.title) {
-                    Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-                } // TODO: TagList view
-                // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
-                MainTab.Folders -> DirectoryListView()
-            }
+    MainScreenContent(
+        isLoggedIn = isLoggedIn,
+        initialPage = currentTabIndex,
+        onPageChanged = { currentTabIndex = it },
+        onLoginClick = onLoginClick,
+        onSignInClick = onSignInClick,
+        onLogoutClick = onLogoutClick,
+        onSettingsClick = { onSettingsClick() },
+        onStatsClick = onStatsClick,
+        onSearchExecuted = onSearchExecuted,
+    ) { tab ->
+        when (tab) {
+            MainTab.Playlist -> TabPlaceholderView(tab.title) {
+                Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+            } // TODO: Issue #9 - PlaylistList view
+            MainTab.Artists -> ArtistListView()
+            MainTab.Albums -> AlbumListView(
+                onAlbumClick = { navController.navigate(AlbumRoute(it)) { launchSingleTop = true } },
+            )
+            MainTab.Tracks -> TrackListScreen()
+
+            MainTab.Genres -> GenreListView(
+                onGenreClick = { genre ->
+                    if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                        navController.navigate(GenreRoute(genre)) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            )
+            MainTab.Tags -> TabPlaceholderView(tab.title) {
+                Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+            } // TODO: TagList view
+            // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
+            MainTab.Folders -> DirectoryListView()
         }
     }
 }

@@ -5,15 +5,30 @@ import kotlinx.coroutines.flow.Flow
 
 class Album (
     val name: String,
-    val albumArtist: Artist,
-    val trackCount: Int? = null,
-    val date: Int? = null,
-    val totalLength: Long? = null,
+    val albumArtist: Artist = Artist.default,
 ) : Favoritable {
+    var trackCount: Int? = null
+        private set
+    var date: Int? = null
+        private set
+    var totalLength: Long? = null
+        private set
 
     override val favoriteRef get() = "$name$REF_DELIMITER${albumArtist.name}"
     override val favoriteType get() = FavoriteType.ALBUM
-
+  
+    constructor(
+        name: String,
+        albumArtist: Artist,
+        trackCount: Int?,
+        date: Int?,
+        totalLength: Long? = null,
+    ) : this(name, albumArtist) {
+        this.trackCount = trackCount
+        this.date = date
+        this.totalLength = totalLength
+    }
+    
     companion object {
         private const val REF_DELIMITER = "\u001F" // ASCII Unit Separator
 

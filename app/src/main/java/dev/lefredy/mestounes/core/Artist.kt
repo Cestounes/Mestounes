@@ -17,6 +17,11 @@ class Artist (
         artistEntity.name
     )
 
+    companion object {
+        val default
+            get() = Artist("Unknown")
+    }
+
     fun toArtistEntity(trackPath: String, index: Number) = dev.lefredy.mestounes.registry.entity.ArtistEntity(
         trackPath, name, index.toByte()
     )

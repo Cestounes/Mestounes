@@ -1,6 +1,8 @@
 package dev.lefredy.mestounes.registry.dao
 
 import androidx.room3.*
+import dev.lefredy.mestounes.core.Order
+import dev.lefredy.mestounes.core.Sort
 import dev.lefredy.mestounes.registry.entity.*
 import kotlinx.coroutines.flow.Flow
 
@@ -56,4 +58,25 @@ interface TrackDao {
     suspend fun getByArtist(artist: String): List<TrackWithArtist>
     @Transaction @Query("SELECT t.* FROM tracks t WHERE EXISTS (SELECT 1 FROM artists a WHERE a.trackPath = t.path and a.name = :artist) ORDER BY t.album, t.discNumber, t.trackNumber")
     fun getByArtistAsync(artist: String): Flow<List<TrackWithArtist>>
+
+    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC): Flow<List<TrackWithArtist>> {
+        return if (order == Order.ASC) when (sort) {
+            Sort.NAME -> getAllAsyncSortedNameAsc()
+            Sort.DATE -> getAllAsyncSortedDateAsc()
+            else -> getAllAsyncSortedNameAsc()
+        } else when (sort) {
+            Sort.NAME -> getAllAsyncSortedNameDesc()
+            Sort.DATE -> getAllAsyncSortedDateDesc()
+            else -> getAllAsyncSortedNameDesc()
+        }
+    }
+
+    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE ASC")
+    fun getAllAsyncSortedNameAsc(): Flow<List<TrackWithArtist>>
+    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE DESC")
+    fun getAllAsyncSortedNameDesc(): Flow<List<TrackWithArtist>>
+    @Query("SELECT * FROM tracks ORDER BY date ASC, title COLLATE NOCASE")
+    fun getAllAsyncSortedDateAsc(): Flow<List<TrackWithArtist>>
+    @Query("SELECT * FROM tracks ORDER BY date DESC, title COLLATE NOCASE")
+    fun getAllAsyncSortedDateDesc(): Flow<List<TrackWithArtist>>
 }
