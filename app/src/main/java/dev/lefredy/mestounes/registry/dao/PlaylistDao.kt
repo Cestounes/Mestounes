@@ -29,7 +29,7 @@ interface PlaylistDao {
     suspend fun clearPlaylist(playlistId: Long)
 
     @Query("SELECT * FROM playlists WHERE id = :playlistId AND deleted = 0")
-    suspend fun get(playlistId: Long): PlaylistEntity?
+    suspend fun getExisting(playlistId: Long): PlaylistEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun fillPlaylist(items: List<PlaylistItem>)

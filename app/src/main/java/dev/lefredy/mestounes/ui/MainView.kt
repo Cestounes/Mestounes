@@ -142,6 +142,11 @@ fun MainView() {
                             onLoginClick = { authDialogMode = AuthDialogMode.LOGIN },
                             onSignInClick = { authDialogMode = AuthDialogMode.SIGN_UP },
                             onLogoutClick = { authManager.logout() },
+                            onSettingsClick = {
+                                navController.navigate(SettingsRoute) {
+                                    launchSingleTop = true
+                                }
+                            }
                         )
                     }
                     composable<SettingsRoute> {

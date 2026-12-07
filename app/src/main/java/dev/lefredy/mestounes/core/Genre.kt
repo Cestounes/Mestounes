@@ -5,7 +5,7 @@ import dev.lefredy.mestounes.registry.LocalLibrary
 class Genre (
     val name: String,
 ) : Favoritable {
-    var trackCount: Int? = null,
+    var trackCount: Int? = null
 
     constructor(
         name: String,

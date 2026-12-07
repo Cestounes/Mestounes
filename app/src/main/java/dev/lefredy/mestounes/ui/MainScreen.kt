@@ -85,9 +85,7 @@ fun MainScreen(
         onLoginClick = onLoginClick,
         onSignInClick = onSignInClick,
         onLogoutClick = onLogoutClick,
-        onSettingsClick = {
-            onSettingsClick()
-        },
+        onSettingsClick = { onSettingsClick() },
         onStatsClick = onStatsClick,
         onSearchExecuted = onSearchExecuted,
     ) { tab ->
