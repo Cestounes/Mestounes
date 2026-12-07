@@ -31,6 +31,7 @@ import dev.lefredy.mestounes.core.Track
 import dev.lefredy.mestounes.registry.entity.ArtistItem
 import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
+import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 
 @Composable
@@ -51,7 +52,7 @@ fun TrackListItem(
         modifier = modifier
             .fillMaxWidth()
             .clickable{ onClick()}
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(12.dp, 8.dp, 20.dp, 8.dp)
     ) {
         Box(
             Modifier

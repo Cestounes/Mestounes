@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.lefredy.mestounes.ui.Icons
+import dev.lefredy.mestounes.ui.icons.Icons
 
 @Composable
 fun SelectionBar(

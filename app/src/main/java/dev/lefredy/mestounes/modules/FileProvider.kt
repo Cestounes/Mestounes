@@ -127,7 +127,7 @@ class FileProvider private constructor(
         //   - if trackId is present: return stream URI
         //   - if no trackId: remove entry from db, return null
         return if (track.trackId != null) {
-            Uri.parse("https://api.lestounes/v1/library/track/file/${track.trackId}")
+            Uri.parse("${DistantSource.require(context).baseUrl}/api/v1/library/track/file/${track.trackId}")
         } else {
             CoroutineScope(Dispatchers.IO).launch {
                 LocalLibrary.require(context).deleteTrack(track)

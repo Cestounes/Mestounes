@@ -30,7 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +47,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import dev.lefredy.mestounes.R
+import dev.lefredy.mestounes.core.Album
+import dev.lefredy.mestounes.ui.icons.Icons
+import dev.lefredy.mestounes.storage.ThemeMode
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import kotlinx.coroutines.launch
 
@@ -63,37 +68,69 @@ enum class MainTab(val title: String) {
 fun MainScreen(
     navController: NavHostController,
     playerSheetProxy: PlayerSheetProxy,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
     isLoggedIn: Boolean = false,
-    onAuthClick: () -> Unit = {},
+    username: String? = null,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
+    onLoginClick: () -> Unit = {},
+    onSignInClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onStatsClick: () -> Unit = {},
     onSearchExecuted: (String) -> Unit = {},
 ) {
-    MainScreenContent(
-        isLoggedIn = isLoggedIn,
-        onAuthClick = onAuthClick,
-        onSettingsClick = onSettingsClick,
-        onStatsClick = onStatsClick,
-        onSearchExecuted = onSearchExecuted,
-    ) { tab ->
-        when (tab) {
-            MainTab.Playlist -> TabPlaceholderView(tab.title) {
-                Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: Issue #9 - PlaylistList view
-            MainTab.Artists -> ArtistListView()
-            MainTab.Albums -> TabPlaceholderView(tab.title) {
-                Icons.Album(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: Issue #7 - AlbumList view
-            MainTab.Tracks -> TrackListScreen()
+    var showSettingsScreen by remember { mutableStateOf(false) }
+    var selectedAlbum by remember { mutableStateOf<Album?>(null) }
+    var currentTabIndex by remember { mutableIntStateOf(MainTab.Tracks.ordinal) }
+    val activeAlbum = selectedAlbum
+    if (showSettingsScreen) {
+        SettingsScreen(
+            themeMode = themeMode,
+            isLoggedIn = isLoggedIn,
+            username = username,
+            onThemeModeChange = onThemeModeChange,
+            onLoginClick = onLoginClick,
+            onSignInClick = onSignInClick,
+            onLogoutClick = onLogoutClick,
+            onBack = { showSettingsScreen = false },
+        )
+    } else if (activeAlbum != null) {
+        AlbumView(
+            album = activeAlbum,
+            onBack = { selectedAlbum = null },
+        )
+    } else {
+        MainScreenContent(
+            isLoggedIn = isLoggedIn,
+            initialPage = currentTabIndex,
+            onPageChanged = { currentTabIndex = it },
+            onLoginClick = onLoginClick,
+            onSignInClick = onSignInClick,
+            onLogoutClick = onLogoutClick,
+            onSettingsClick = {
+                showSettingsScreen = true
+                onSettingsClick()
+            },
+            onStatsClick = onStatsClick,
+            onSearchExecuted = onSearchExecuted,
+        ) { tab ->
+            when (tab) {
+                MainTab.Playlist -> TabPlaceholderView(tab.title) {
+                    Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+                } // TODO: Issue #9 - PlaylistList view
+                MainTab.Artists -> ArtistListView()
+                MainTab.Albums -> AlbumListView(
+                    onAlbumClick = { selectedAlbum = it },
+                )
+                MainTab.Tracks -> TrackListScreen()
 
-            MainTab.Genres -> GenreListView()
-            MainTab.Tags -> TabPlaceholderView(tab.title) {
-                Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: TagList view
-            // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
-            MainTab.Folders -> TabPlaceholderView(tab.title) {
-                Icons.Folder(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: Issue #14 - DirectoryList view
+                MainTab.Genres -> GenreListView()
+                MainTab.Tags -> TabPlaceholderView(tab.title) {
+                    Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+                } // TODO: TagList view
+                // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
+                MainTab.Folders -> DirectoryListView()
+            }
         }
     }
 }
@@ -101,15 +138,24 @@ fun MainScreen(
 @Composable
 fun MainScreenContent(
     isLoggedIn: Boolean = false,
-    onAuthClick: () -> Unit = {},
+    initialPage: Int = MainTab.Tracks.ordinal,
+    onPageChanged: (Int) -> Unit = {},
+    onLoginClick: () -> Unit = {},
+    onSignInClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onStatsClick: () -> Unit = {},
     onSearchExecuted: (String) -> Unit = {},
     tabContent: @Composable (MainTab) -> Unit,
 ) {
     val tabs = MainTab.entries
-    val pagerState = rememberPagerState(initialPage = 0) { tabs.size }
+    val safeInitialPage = initialPage.coerceIn(0, tabs.lastIndex)
+    val pagerState = rememberPagerState(initialPage = safeInitialPage) { tabs.size }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(pagerState.currentPage) {
+        onPageChanged(pagerState.currentPage)
+    }
 
     var isSearchOpen by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -123,7 +169,9 @@ fun MainScreenContent(
             isLoggedIn = isLoggedIn,
             isSearchOpen = isSearchOpen,
             onSearchToggle = { isSearchOpen = !isSearchOpen },
-            onAuthClick = onAuthClick,
+            onLoginClick = onLoginClick,
+            onSignInClick = onSignInClick,
+            onLogoutClick = onLogoutClick,
             onSettingsClick = onSettingsClick,
             onStatsClick = onStatsClick,
             onAboutClick = { showAboutDialog = true },
@@ -168,6 +216,7 @@ fun MainScreenContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
+            userScrollEnabled = false,
         ) { page ->
             tabContent(tabs[page])
         }
@@ -184,7 +233,9 @@ fun MainTopBar(
     isLoggedIn: Boolean,
     isSearchOpen: Boolean,
     onSearchToggle: () -> Unit,
-    onAuthClick: () -> Unit,
+    onLoginClick: () -> Unit,
+    onSignInClick: () -> Unit,
+    onLogoutClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onStatsClick: () -> Unit,
     onAboutClick: () -> Unit,
@@ -229,13 +280,30 @@ fun MainTopBar(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(if (isLoggedIn) "Disconnect" else "Log In / Sign In") },
-                        onClick = {
-                            menuExpanded = false
-                            onAuthClick()
-                        }
-                    )
+                    if (isLoggedIn) {
+                        DropdownMenuItem(
+                            text = { Text("Log Out") },
+                            onClick = {
+                                menuExpanded = false
+                                onLogoutClick()
+                            }
+                        )
+                    } else {
+                        DropdownMenuItem(
+                            text = { Text("Log In") },
+                            onClick = {
+                                menuExpanded = false
+                                onLoginClick()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Sign Up") },
+                            onClick = {
+                                menuExpanded = false
+                                onSignInClick()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Settings") },
                         onClick = {

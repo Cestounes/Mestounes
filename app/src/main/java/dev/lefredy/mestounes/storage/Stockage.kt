@@ -1,6 +1,7 @@
 package dev.lefredy.mestounes.storage
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
@@ -14,7 +15,7 @@ class Stockage(contexte: Context) {
     )
 
     fun sauvegarder(cle: String, valeur: String) {
-        preferences.edit().putString(cle, valeur).apply()
+        preferences.edit { putString(cle, valeur) }
     }
 
     fun charger(cle: String, defaut: String = ""): String {
@@ -22,10 +23,14 @@ class Stockage(contexte: Context) {
     }
 
     fun sauvegarderLong(cle: String, valeur: Long) {
-        preferences.edit().putLong(cle, valeur).apply()
+        preferences.edit { putLong(cle, valeur) }
     }
 
     fun chargerLong(cle: String): Long {
         return preferences.getLong(cle, 0L)
+    }
+
+    fun supprimer(cle: String) {
+        preferences.edit { remove(cle) }
     }
 }
