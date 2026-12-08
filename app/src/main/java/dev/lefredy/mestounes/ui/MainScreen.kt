@@ -91,9 +91,15 @@ fun MainScreen(
         onSearchExecuted = onSearchExecuted,
     ) { tab ->
         when (tab) {
-            MainTab.Playlist -> TabPlaceholderView(tab.title) {
-                Icons.QueueMusic(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: Issue #9 - PlaylistList view
+            MainTab.Playlist -> PlaylistListView(
+                onPlaylistClick = { playlist ->
+                    if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                        navController.navigate(PlaylistRoute(playlist)) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            )
             MainTab.Artists -> ArtistListView()
             MainTab.Albums -> AlbumListView(
                 onAlbumClick = { navController.navigate(AlbumRoute(it)) { launchSingleTop = true } },
