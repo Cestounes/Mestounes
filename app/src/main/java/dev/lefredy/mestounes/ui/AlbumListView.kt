@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,7 @@ import dev.lefredy.mestounes.core.Album
 import dev.lefredy.mestounes.core.Artist
 import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.registry.LocalLibrary
+import dev.lefredy.mestounes.storage.SettingsPreferences
 import dev.lefredy.mestounes.ui.component.SelectionBar
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
@@ -73,6 +75,10 @@ fun AlbumListView(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mediaPlayer = remember { MediaPlayer.require() }
+    val preferences = remember(context) { SettingsPreferences(context) }
+    val savedViewMode = remember(preferences) { preferences.getAlbumViewMode() }
+    val savedSortOption = remember(preferences) { preferences.getAlbumSortOption() }
+    val savedSortDirection = remember(preferences) { preferences.getAlbumSortDirection() }
     val albumsFlow = remember(context) {
         LocalLibrary.require(context)
             .getAlbumsAsync()
@@ -85,6 +91,12 @@ fun AlbumListView(
 
     AlbumListContent(
         albums = albums,
+        initialViewMode = savedViewMode,
+        initialSortOption = savedSortOption,
+        initialSortDirection = savedSortDirection,
+        onViewModeChange = { preferences.setAlbumViewMode(it) },
+        onSortOptionChange = { preferences.setAlbumSortOption(it) },
+        onSortDirectionChange = { preferences.setAlbumSortDirection(it) },
         onAlbumClick = onAlbumClick,
         onArtistClick = onArtistClick,
         onPlayAlbum = { album ->
@@ -114,15 +126,20 @@ fun AlbumListView(
 fun AlbumListContent(
     albums: List<Album>,
     initialViewMode: AlbumViewMode = AlbumViewMode.BIG_GRID,
+    initialSortOption: AlbumSortOption = AlbumSortOption.NAME,
+    initialSortDirection: SortDirection = SortDirection.Ascending,
     initialSelectedKeys: Set<String> = emptySet(),
+    onViewModeChange: (AlbumViewMode) -> Unit = {},
+    onSortOptionChange: (AlbumSortOption) -> Unit = {},
+    onSortDirectionChange: (SortDirection) -> Unit = {},
     onAlbumClick: (Album) -> Unit = {},
     onArtistClick: (Artist) -> Unit = {},
     onPlayAlbum: (Album) -> Unit = {},
     onAddAlbumToFavorites: (Album) -> Unit = {},
 ) {
-    var viewMode by remember { mutableStateOf(initialViewMode) }
-    var sortOption by remember { mutableStateOf(AlbumSortOption.NAME) }
-    var sortDirection by remember { mutableStateOf(SortDirection.Ascending) }
+    var viewMode by rememberSaveable { mutableStateOf(initialViewMode) }
+    var sortOption by rememberSaveable { mutableStateOf(initialSortOption) }
+    var sortDirection by rememberSaveable { mutableStateOf(initialSortDirection) }
     var selectedKeys by remember { mutableStateOf(initialSelectedKeys) }
 
     val selectionAllowed = viewMode != AlbumViewMode.ARTIST_CAROUSEL
@@ -173,14 +190,22 @@ fun AlbumListContent(
                 viewMode = viewMode,
                 sortOption = sortOption,
                 sortDirection = sortDirection,
-                onViewModeSelected = { viewMode = it },
-                onSortOptionSelected = { sortOption = it },
+                onViewModeSelected = {
+                    viewMode = it
+                    onViewModeChange(it)
+                },
+                onSortOptionSelected = {
+                    sortOption = it
+                    onSortOptionChange(it)
+                },
                 onToggleSortDirection = {
-                    sortDirection = if (sortDirection == SortDirection.Ascending) {
+                    val next = if (sortDirection == SortDirection.Ascending) {
                         SortDirection.Descending
                     } else {
                         SortDirection.Ascending
                     }
+                    sortDirection = next
+                    onSortDirectionChange(next)
                 },
             )
         }
