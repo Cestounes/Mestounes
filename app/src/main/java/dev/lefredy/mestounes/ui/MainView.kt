@@ -194,6 +194,14 @@ fun MainView() {
                     }
                     composable<PlaylistRoute> { backStateEntry ->
                         val playlist = backStateEntry.toRoute<PlaylistRoute>().toPlaylist() // incomplete object
+                        PlaylistView(
+                            playlist = playlist,
+                            onBack = {
+                                if (navController.previousBackStackEntry != null) {
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
                     }
                     composable<TrackDetailRoute> { backStateEntry ->
                         val track = backStateEntry.toRoute<TrackDetailRoute>().toTrack() // incomplete object
