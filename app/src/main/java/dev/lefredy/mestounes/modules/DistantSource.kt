@@ -23,7 +23,12 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
 import android.util.Log
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import kotlinx.coroutines.CancellationException
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DistantSource private constructor(val context: Context) {
@@ -118,17 +123,26 @@ class DistantSource private constructor(val context: Context) {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    @OptIn(ExperimentalTime::class)
     suspend fun syncLibrary(): String? {
         if (!canSync()) return null
-        val since = lastUpdate
+        val since = Instant.fromEpochMilliseconds(lastUpdate).toString()
         val syncStartedAt = System.currentTimeMillis()
-        val musicRoot = File("/storage/emulated/0/Music")
+        val musicRoot = File(SettingsPreferences(context).getStorageLocation())
         val rootPrefix = musicRoot.canonicalPath + File.separator
 
         try {
             // 1. Fetch & validate before touching files or DB
-            val trackDtos: List<TrackDto> =
-                json.decodeFromString(httpGet("$baseUrl/api/v1/library/track?updatedSince=$since"))
+
+            val trackDtos: MutableList<TrackDto> = mutableListOf()
+            var partialFetchTrackDto: List<TrackDto>
+            var page = 0
+            do {
+                partialFetchTrackDto = json.decodeFromString(httpGet("$baseUrl/api/v1/library/track?page=$page&updatedSince=$since"))
+                trackDtos.addAll(partialFetchTrackDto)
+                page++
+            } while (partialFetchTrackDto.isNotEmpty())
+
             val playlistDtos: List<PlaylistDto> =
                 json.decodeFromString(httpGet("$baseUrl/api/v1/library/playlist?updatedSince=$since"))
 
@@ -236,5 +250,15 @@ class DistantSource private constructor(val context: Context) {
         } finally {
             conn.disconnect()
         }
+    }
+
+    val baseHttpFactory = DefaultHttpDataSource.Factory()
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    fun createDynamicDataSourceFactory() = DataSource.Factory {
+        val dataSource = baseHttpFactory.createDataSource()
+        val currentToken = stockage.charger("auth_token", "") // Fetch current token
+        dataSource.setRequestProperty("Authorization", "Bearer $currentToken")
+        dataSource
     }
 }
