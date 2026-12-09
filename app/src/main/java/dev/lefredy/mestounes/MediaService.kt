@@ -39,7 +39,12 @@ class MediaService : MediaSessionService() {
             .Builder(this)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(applicationContext)
-                    .setDataSourceFactory(distantSource!!.createDynamicDataSourceFactory())
+                    .setDataSourceFactory(
+                        DefaultDataSource.Factory(
+                            applicationContext,
+                            distantSource!!.createDynamicDataSourceFactory()
+                        )
+                    )
             )
             .build()
             .apply {

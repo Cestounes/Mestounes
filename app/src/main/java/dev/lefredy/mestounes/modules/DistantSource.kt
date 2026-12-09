@@ -257,8 +257,10 @@ class DistantSource private constructor(val context: Context) {
     @androidx.annotation.OptIn(UnstableApi::class)
     fun createDynamicDataSourceFactory() = DataSource.Factory {
         val dataSource = baseHttpFactory.createDataSource()
-        val currentToken = stockage.charger("auth_token", "") // Fetch current token
-        dataSource.setRequestProperty("Authorization", "Bearer $currentToken")
+        val currentToken = try {
+            stockage.charger("auth_token", "") // Fetch current token
+        } catch (_: Exception) {""}
+        if (currentToken.isNotEmpty()) dataSource.setRequestProperty("Authorization", "Bearer $currentToken")
         dataSource
     }
 }

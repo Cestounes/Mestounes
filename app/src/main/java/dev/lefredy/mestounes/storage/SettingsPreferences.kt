@@ -1,6 +1,7 @@
 package dev.lefredy.mestounes.storage
 
 import android.content.Context
+import dev.lefredy.mestounes.modules.FileProvider
 import dev.lefredy.mestounes.modules.validateServerAddress
 import dev.lefredy.mestounes.ui.AlbumSortOption
 import dev.lefredy.mestounes.ui.AlbumViewMode
@@ -47,6 +48,7 @@ class SettingsPreferences(
     }
 
     fun setStorageLocation(location: String) {
+        stockage.sauvegarderLong("lastUpdate", 0L)
         stockage.sauvegarder(KEY_STORAGE_LOCATION, location.trim())
     }
 
