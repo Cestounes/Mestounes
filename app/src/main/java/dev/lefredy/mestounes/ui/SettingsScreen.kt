@@ -1,7 +1,6 @@
 package dev.lefredy.mestounes.ui
 
 import dev.lefredy.mestounes.ui.icons.Icons
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -44,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.modules.validateServerAddress
+import dev.lefredy.mestounes.modules.validateStorageLocation
 import dev.lefredy.mestounes.storage.QueueBehavior
 import dev.lefredy.mestounes.storage.SettingsPreferences
 import dev.lefredy.mestounes.storage.ThemeMode
@@ -64,11 +64,13 @@ fun SettingsScreen(
     val preferences = remember(context) { SettingsPreferences(context) }
 
     var serverAddress by remember { mutableStateOf(preferences.getServerAddress()) }
+    var storageLocation by remember { mutableStateOf(preferences.getStorageLocation()) }
     var queueBehavior by remember { mutableStateOf(preferences.getQueueBehavior()) }
     var wifiOnlySync by remember { mutableStateOf(preferences.isWifiOnlySync()) }
 
     SettingsScreenContent(
         serverAddress = serverAddress,
+        storageLocation = storageLocation,
         themeMode = themeMode,
         queueBehavior = queueBehavior,
         wifiOnlySync = wifiOnlySync,
@@ -77,6 +79,10 @@ fun SettingsScreen(
         onServerAddressChange = {
             serverAddress = it
             preferences.setServerAddress(it)
+        },
+        onStorageLocationChange = {
+            storageLocation = it
+            preferences.setStorageLocation(it)
         },
         onThemeModeChange = {
             preferences.setThemeMode(it)
@@ -101,12 +107,14 @@ fun SettingsScreen(
 @Composable
 fun SettingsScreenContent(
     serverAddress: String,
+    storageLocation: String,
     themeMode: ThemeMode,
     queueBehavior: QueueBehavior,
     wifiOnlySync: Boolean,
     isLoggedIn: Boolean,
     username: String? = null,
     onServerAddressChange: (String) -> Unit = {},
+    onStorageLocationChange: (String) -> Unit = {},
     onThemeModeChange: (ThemeMode) -> Unit = {},
     onQueueBehaviorChange: (QueueBehavior) -> Unit = {},
     onWifiOnlySyncChange: (Boolean) -> Unit = {},
@@ -116,6 +124,7 @@ fun SettingsScreenContent(
     onBack: () -> Unit = {},
 ) {
     var showServerDialog by remember { mutableStateOf(false) }
+    var showStorageDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showQueueDialog by remember { mutableStateOf(false) }
 
@@ -148,6 +157,12 @@ fun SettingsScreenContent(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             SettingsSection(title = "Connection & Sync") {
+                SettingsRow(
+                    title = "Library location",
+                    subtitle = storageLocation,
+                    onClick = { showStorageDialog = true },
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
                 SettingsRow(
                     title = "Server address",
                     subtitle = serverAddress,
@@ -238,6 +253,17 @@ fun SettingsScreenContent(
         )
     }
 
+    if (showStorageDialog) {
+        StorageLocationDialog(
+            currentLocation = storageLocation,
+            onDismiss = { showStorageDialog = false },
+            onConfirm = { newLocation ->
+                onStorageLocationChange(newLocation)
+                showStorageDialog = false
+            },
+        )
+    }
+
     if (showThemeDialog) {
         OptionPickerDialog(
             title = "Choose theme",
@@ -284,6 +310,45 @@ private fun ServerAddressDialog(
                 value = text,
                 onValueChange = { text = it },
                 label = { Text("URL") },
+                singleLine = true,
+                isError = validationError != null,
+                supportingText = validationError?.let { msg -> { Text(msg) } },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(text.trim()) },
+                enabled = text.isNotBlank() && validationError == null,
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+private fun StorageLocationDialog(
+    currentLocation: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(currentLocation) }
+    val validationError = if (text.isBlank()) null else validateStorageLocation(text).exceptionOrNull()?.message
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Storage Location") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Path") },
                 singleLine = true,
                 isError = validationError != null,
                 supportingText = validationError?.let { msg -> { Text(msg) } },
@@ -443,6 +508,7 @@ fun SettingsScreenPreview() {
     PremierKotlinAppTheme {
         SettingsScreenContent(
             serverAddress = SettingsPreferences.DEFAULT_SERVER_ADDRESS,
+            storageLocation = SettingsPreferences.DEFAULT_STORAGE_LOCATION,
             themeMode = ThemeMode.SYSTEM,
             queueBehavior = QueueBehavior.REPLACE,
             wifiOnlySync = true,
@@ -457,6 +523,7 @@ fun SettingsScreenLoggedInPreview() {
     PremierKotlinAppTheme {
         SettingsScreenContent(
             serverAddress = SettingsPreferences.DEFAULT_SERVER_ADDRESS,
+            storageLocation = SettingsPreferences.DEFAULT_STORAGE_LOCATION,
             themeMode = ThemeMode.SYSTEM,
             queueBehavior = QueueBehavior.REPLACE,
             wifiOnlySync = true,

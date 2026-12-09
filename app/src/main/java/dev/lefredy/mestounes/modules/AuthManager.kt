@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import java.io.File
 import java.io.IOException
 import java.io.Reader
 import java.net.HttpURLConnection
@@ -207,6 +208,19 @@ internal fun normalizeApiV1BaseUrl(rawServerAddress: String): String {
     return "$scheme://$authority$normalizedPath"
 }
 
+internal fun checkDirectoryPath(rawStorageLocation: String): String {
+    val file = File(rawStorageLocation)
+    if (!file.exists()) {
+        throw IllegalArgumentException("Location must exist.")
+    }
+    if (!file.isDirectory) {
+        throw IllegalArgumentException("Location must be a directory.")
+    }
+    return file.path
+}
+
+internal fun validateStorageLocation(rawStorageLocation: String): Result<String> =
+    runCatching { checkDirectoryPath(rawStorageLocation) }
 internal fun validateServerAddress(rawServerAddress: String): Result<String> =
     runCatching { normalizeApiV1BaseUrl(rawServerAddress) }
 

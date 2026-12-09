@@ -6,6 +6,8 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import dev.lefredy.mestounes.modules.DistantSource
 import dev.lefredy.mestounes.modules.FileProvider
 import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.registry.LocalLibrary
@@ -17,6 +19,7 @@ class MediaService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var localLibrary: LocalLibrary? = null
     private var fileProvider: FileProvider? = null
+    private var distantSource: DistantSource? = null
 
     override fun onCreate() {
 
@@ -24,6 +27,7 @@ class MediaService : MediaSessionService() {
 
         localLibrary = LocalLibrary.require(applicationContext)
         fileProvider = FileProvider.require(applicationContext)
+        distantSource = DistantSource.require(applicationContext)
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -33,6 +37,15 @@ class MediaService : MediaSessionService() {
         super.onCreate()
         val player = ExoPlayer
             .Builder(this)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(applicationContext)
+                    .setDataSourceFactory(
+                        DefaultDataSource.Factory(
+                            applicationContext,
+                            distantSource!!.createDynamicDataSourceFactory()
+                        )
+                    )
+            )
             .build()
             .apply {
                 setAudioAttributes(audioAttributes, true) // 'true' handles audio focus automatically

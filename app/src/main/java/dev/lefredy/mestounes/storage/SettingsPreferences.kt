@@ -1,10 +1,12 @@
 package dev.lefredy.mestounes.storage
 
 import android.content.Context
+import dev.lefredy.mestounes.modules.FileProvider
 import dev.lefredy.mestounes.modules.validateServerAddress
 import dev.lefredy.mestounes.ui.AlbumSortOption
 import dev.lefredy.mestounes.ui.AlbumViewMode
 import dev.lefredy.mestounes.ui.SortDirection
+import java.io.File
 
 enum class ThemeMode(val label: String) {
     SYSTEM("System default"),
@@ -39,6 +41,19 @@ class SettingsPreferences(
 
     fun isValidServerAddress(address: String): Boolean =
         address.isNotBlank() && validateServerAddress(address).isSuccess
+
+    fun getStorageLocation(): String {
+        val saved = stockage.charger(KEY_STORAGE_LOCATION, DEFAULT_STORAGE_LOCATION).trim()
+        return saved.ifBlank { DEFAULT_STORAGE_LOCATION }
+    }
+
+    fun setStorageLocation(location: String) {
+        stockage.sauvegarderLong("lastUpdate", 0L)
+        stockage.sauvegarder(KEY_STORAGE_LOCATION, location.trim())
+    }
+
+    fun isValidStorageLocation(location: String): Boolean =
+        location.isNotBlank() && File(location).exists() && File(location).isDirectory
 
     fun getThemeMode(): ThemeMode {
         val saved = stockage.charger(KEY_THEME_MODE, ThemeMode.SYSTEM.name)
@@ -95,6 +110,7 @@ class SettingsPreferences(
 
     companion object {
         private const val KEY_SERVER_ADDRESS = "settings_server_address"
+        private const val KEY_STORAGE_LOCATION = "settings_storage_location"
         private const val KEY_THEME_MODE = "settings_theme_mode"
         private const val KEY_QUEUE_BEHAVIOR = "settings_queue_behavior"
         private const val KEY_WIFI_ONLY_SYNC = "settings_wifi_only_sync"
@@ -103,5 +119,6 @@ class SettingsPreferences(
         private const val KEY_ALBUM_SORT_DIRECTION = "album_list_sort_direction"
         private const val LEGACY_PLACEHOLDER_SERVER_ADDRESS = "https://mestounes.example.com"
         const val DEFAULT_SERVER_ADDRESS = "https://lestounes.lefredy.dev"
+        const val DEFAULT_STORAGE_LOCATION = "/storage/emulated/0/Music"
     }
 }
