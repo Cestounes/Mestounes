@@ -94,7 +94,9 @@ fun PlaylistView(
         currentTrack = mediaPlayer.currentTrack,
         isFavorite = isFavorite,
         onBack = onBack,
-        onPlay = { ordered, index -> playQueue(ordered, index, "Playlist@${loadedPlaylist.id}") },
+        onPlay = { ordered, index, sort ->
+            playQueue(ordered, index, "Playlist@${loadedPlaylist.id}:${sort.name}:${loadedPlaylist.updatedAt}")
+        },
         onPlayRandomized = { ordered -> playQueue(ordered.shuffled(), 0, null) },
         onToggleFavorite = {
             scope.launch {
@@ -140,7 +142,7 @@ fun PlaylistContent(
     currentTrack: Track? = null,
     isFavorite: Boolean = false,
     onBack: () -> Unit = {},
-    onPlay: (List<Track>, Int) -> Unit = { _, _ -> },
+    onPlay: (List<Track>, Int, PlaylistSort) -> Unit = { _, _, _ -> },
     onPlayRandomized: (List<Track>) -> Unit = {},
     onToggleFavorite: () -> Unit = {},
     onSaveTracks: (List<Track>) -> Unit = {},
@@ -200,7 +202,7 @@ fun PlaylistContent(
                     hasTopTrack = tracks.isNotEmpty(),
                     isFavorite = isFavorite,
                     onToggleFavorite = onToggleFavorite,
-                    onPlay = { onPlay(displayedTracks, 0) },
+                    onPlay = { onPlay(displayedTracks, 0, sort) },
                     onPlayRandomized = { onPlayRandomized(displayedTracks) },
                     onDelete = if (playlist.owned) onDelete else null,
                 )
@@ -212,7 +214,7 @@ fun PlaylistContent(
                     sort = sort,
                     canEdit = playlist.owned,
                     isEditing = isEditing,
-                    onPlay = { onPlay(displayedTracks, 0) },
+                    onPlay = { onPlay(displayedTracks, 0, sort) },
                     onPlayRandomized = { onPlayRandomized(displayedTracks) },
                     onSortChange = { sort = it; isEditing = false },
                     onToggleEdit = {
@@ -246,22 +248,28 @@ fun PlaylistContent(
                         canMoveDown = index < editableTracks.lastIndex,
                         onClick = {
                             if (isSelectionMode) toggleSelect(track)
-                            else if (!isEditing) onPlay(displayedTracks, index)
+                            else if (!isEditing) onPlay(displayedTracks, index, sort)
                         },
                         onLongClick = { if (!isEditing) toggleSelect(track) },
                         onSelect = { toggleSelect(track) },
                         onMoveUp = {
-                            editableTracks = editableTracks.toMutableList().apply {
-                                add(index - 1, removeAt(index))
+                            if (index > 0 && index in editableTracks.indices) {
+                                editableTracks = editableTracks.toMutableList().apply {
+                                    add(index - 1, removeAt(index))
+                                }
                             }
                         },
                         onMoveDown = {
-                            editableTracks = editableTracks.toMutableList().apply {
-                                add(index + 1, removeAt(index))
+                            if (index >= 0 && index < editableTracks.lastIndex) {
+                                editableTracks = editableTracks.toMutableList().apply {
+                                    add(index + 1, removeAt(index))
+                                }
                             }
                         },
                         onRemove = {
-                            editableTracks = editableTracks.toMutableList().apply { removeAt(index) }
+                            if (index in editableTracks.indices) {
+                                editableTracks = editableTracks.toMutableList().apply { removeAt(index) }
+                            }
                         },
                     )
                 }
