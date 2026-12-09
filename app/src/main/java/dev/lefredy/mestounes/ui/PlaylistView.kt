@@ -106,15 +106,26 @@ fun PlaylistView(
             }
         },
         onSaveTracks = { updatedTracks ->
-            tracks = updatedTracks
-            loadedPlaylist.tracks = updatedTracks.toMutableList()
+            val previousTracks = tracks
+            val previousUpdatedAt = loadedPlaylist.updatedAt
             scope.launch {
                 try {
+                    loadedPlaylist.tracks = updatedTracks.toMutableList()
                     loadedPlaylist.saveWithTracks()
-                    loadedPlaylist = LocalLibrary.require(context).getPlaylist(loadedPlaylist.id) ?: loadedPlaylist
+                    val refreshed = LocalLibrary.require(context).getPlaylist(loadedPlaylist.id)
+                    if (refreshed != null) {
+                        refreshed.fetchTracks()
+                        loadedPlaylist = refreshed
+                        tracks = refreshed.tracks.orEmpty().toList()
+                    } else {
+                        tracks = updatedTracks
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    loadedPlaylist.tracks = previousTracks.toMutableList()
+                    loadedPlaylist.updatedAt = previousUpdatedAt
+                    tracks = previousTracks
                     Log.e("PlaylistView", "Failed to save playlist order", e)
                 }
             }
