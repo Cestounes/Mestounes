@@ -62,7 +62,6 @@ enum class MainTab(val title: String) {
     Albums("Albums"),
     Tracks("Tracks"),
     Genres("Genres"),
-    Tags("Tags"),
     Folders("Folders"),
 }
 
@@ -115,9 +114,6 @@ fun MainScreen(
                     }
                 }
             )
-            MainTab.Tags -> TabPlaceholderView(tab.title) {
-                Icons.Tag(Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
-            } // TODO: TagList view
             // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
             MainTab.Folders -> DirectoryListView()
         }

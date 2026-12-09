@@ -11,11 +11,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import android.util.Log
 import dev.lefredy.mestounes.registry.LocalLibrary
+import dev.lefredy.mestounes.storage.SettingsPreferences
 import dev.lefredy.mestounes.storage.Stockage
+import androidx.core.net.toUri
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FileProvider private constructor(
-    val context: android.content.Context
+    private val context: android.content.Context,
+    private val stockage: Stockage = Stockage(context.applicationContext),
+    private val settings: SettingsPreferences = SettingsPreferences(context.applicationContext, stockage)
 ) {
     companion object {
         private val instanceDeferred = CompletableDeferred<FileProvider>()
@@ -40,10 +44,11 @@ class FileProvider private constructor(
 
     //temporary
     var lastUpdate: Long
-        get() = try { Stockage(context).chargerLong("lastUpdate") } catch (e: Exception) { 0L }
-        set(value) = try { Stockage(context).sauvegarderLong("lastUpdate", value) } catch (e: Exception) {}
+        get() = try { stockage.chargerLong("lastUpdate") } catch (e: Exception) { 0L }
+        set(value) = try { stockage.sauvegarderLong("lastUpdate", value) } catch (e: Exception) {}
 
     fun onStartup(): Unit {
+        val rootFolder = settings.getStorageLocation()
         // TODO: start a thread to scan library
         Log.d("FileProvider", "Startup scan has been called")
 
@@ -58,7 +63,7 @@ class FileProvider private constructor(
                 for (track in currentTracks) {
                     if (track.trackId == null) {
                         val file = File(track.path)
-                        val resolvedFile = if (file.isAbsolute) file else File("/storage/emulated/0/Music", track.path)
+                        val resolvedFile = if (file.isAbsolute) file else File(rootFolder, track.path)
                         if (!resolvedFile.exists()) {
                             library.deleteTrack(track)
                             Log.d("FileProvider", "Removed deleted local track: ${track.path}")
@@ -68,7 +73,7 @@ class FileProvider private constructor(
                 // get last update
                 // scan storage for any item which las modified date is later than last update
                 //   - overwrite database entry
-                val musicDirectory = File("/storage/emulated/0/Music")
+                val musicDirectory = File(rootFolder)
                 val exists = musicDirectory.exists()
                 val isDirectory = musicDirectory.isDirectory
                 Log.d("FileProvider", "Scanning at $musicDirectory (exists: $exists, isDirectory: $isDirectory)")
@@ -114,9 +119,10 @@ class FileProvider private constructor(
     }
 
     fun getTrackURI(track: Track): Uri? {
+        val rootFolder = settings.getStorageLocation()
         // TODO: return URI of requested file
         val file = File(track.path)
-        val resolvedFile = if (file.isAbsolute) file else File("/storage/emulated/0/Music", track.path)
+        val resolvedFile = if (file.isAbsolute) file else File(rootFolder, track.path)
         // check if the file exist in storage
         // if yes:
         //   - return local uri
@@ -127,7 +133,7 @@ class FileProvider private constructor(
         //   - if trackId is present: return stream URI
         //   - if no trackId: remove entry from db, return null
         return if (track.trackId != null) {
-            Uri.parse("${DistantSource.require(context).baseUrl}/api/v1/library/track/file/${track.trackId}")
+            "${DistantSource.require(context).baseUrl}/api/v1/library/track/file/${track.trackId}".toUri()
         } else {
             CoroutineScope(Dispatchers.IO).launch {
                 LocalLibrary.require(context).deleteTrack(track)

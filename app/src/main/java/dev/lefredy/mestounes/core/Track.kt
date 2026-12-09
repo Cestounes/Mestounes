@@ -12,6 +12,7 @@ import dev.lefredy.mestounes.modules.FileProvider
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
+import dev.lefredy.mestounes.storage.SettingsPreferences
 import java.io.File
 import java.util.UUID
 
@@ -74,7 +75,7 @@ class Track (
             // TODO: add fallback to catch errors
 
             val file = uri.toFile()
-            val libraryFolder = File("/storage/emulated/0/Music") // TODO: link to actual setting
+            val libraryFolder = File(SettingsPreferences(context).getStorageLocation()) // TODO: link to actual setting
             var id3v2: Map<String, List<String>> = mapOf()
             context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
                 val tags = KTagLib().getMetadata(pfd.detachFd(), uri.path)

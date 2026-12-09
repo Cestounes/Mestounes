@@ -54,21 +54,28 @@ import dev.lefredy.mestounes.viewModel.PlayerViewModel
 import kotlinx.serialization.Serializable
 
 
+@Deprecated("Don't work anymore, ref only")
 val LIST_ITEM_SHAPE = RoundedCornerShape(8.dp)
+@Deprecated("Don't work anymore, ref only")
 val TRANSITION_TWEEN_DURATION = 400
 
+@Deprecated("Don't work anymore, ref only")
 @Serializable
 object HomeTab
 
+@Deprecated("Don't work anymore, ref only")
 @Serializable
 object ArtistTab
 
+@Deprecated("Don't work anymore, ref only")
 @Serializable
 object AlbumTab
 
+@Deprecated("Don't work anymore, ref only")
 @Serializable
 object TrackTab
 
+@Deprecated("Don't work anymore, ref only")
 @Serializable
 object LocalFolderTab {
     interface ListItem {
@@ -110,6 +117,7 @@ object LocalFolderTab {
 
 
 // Vérifie si l'application a le droit de lire les musiques selon la version du téléphone
+@Deprecated("Don't work anymore, ref only")
 private fun hasAudioPermission(context: Context): Boolean {
     val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
@@ -120,6 +128,7 @@ private fun hasAudioPermission(context: Context): Boolean {
 }
 
 // Empêche de fouiller les dossiers sans autorisation et évite que l'application plante si le dossier est bloqué
+@Deprecated("Don't work anymore, ref only")
 fun folderWalker(context: Context, folder: File, folderList: MutableList<String>, fileList: MutableList<String>) {
     if (!hasAudioPermission(context)) return
     val folderContent = folder.listFiles()?.toList() ?: return
@@ -133,6 +142,7 @@ fun folderWalker(context: Context, folder: File, folderList: MutableList<String>
 }
 
 
+@Deprecated("Don't work anymore, ref only")
 @Composable
 fun MusicListItem(
     key: String,
@@ -236,6 +246,7 @@ fun MusicListItem(
     }
 }
 
+@Deprecated("Don't work anymore, ref only")
 @Composable
 fun FolderListItem(
     name: String,
@@ -275,6 +286,7 @@ fun FolderListItem(
 }
 
 
+@Deprecated("Don't work anymore, ref only")
 @Composable
 fun LocalFolderTabScreen(
     navController: NavHostController,
@@ -410,6 +422,7 @@ fun LocalFolderTabScreen(
 }
 
 
+@Deprecated("Don't work anymore, ref only")
 @Composable
 fun LibraryScreen(
     navController: NavHostController,
