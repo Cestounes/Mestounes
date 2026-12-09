@@ -114,6 +114,7 @@ class MediaPlayer private constructor() {
     suspend fun loadQueue(tracklist: List<Track>, at: Int, ms: Long, origin: String? = null): Int {
         if (tracklist.isEmpty()) return EMPTY_QUEUE
         val _player = player ?: return NOT_INITIALIZED
+        _player.pause() // VERY IMPORTANT, enable PlaySessionListener to detect that this is not a simple skip
         val sameOrigin = "$origin#${tracklist.size}" == queueOrigin
         if (sameOrigin) {
             if (at >= _player.mediaItemCount) return OUT_OF_BOUNDS
