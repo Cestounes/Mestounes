@@ -76,13 +76,14 @@ private fun sanitizeDirectoryPath(rawPath: String): String {
 @Composable
 fun DirectoryListView(
     onDirectoryClick: (Directory) -> Unit = {},
+    searchQuery: String = ""
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mediaPlayer = remember { MediaPlayer.require() }
-    val directoriesFlow = remember(context) {
+    val directoriesFlow = remember(context, searchQuery) {
         LocalLibrary.require(context)
-            .getDirectoriesAsync()
+            .getDirectoriesAsync(searchQuery)
             .catch { e ->
                 Log.e("DirectoryListView", "Failed to load directories", e)
                 emit(emptyList())

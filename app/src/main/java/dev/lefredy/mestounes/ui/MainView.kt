@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -38,6 +40,7 @@ import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @Serializable
 object MainRoute
@@ -96,43 +99,51 @@ fun MainView() {
         if (session.isLoggedIn) {
             while (true) {
                 authManager.refreshSession()
-                delay(12 * 60 * 1000L)
+                delay((12 * 60 * 1000L).milliseconds)
             }
         }
     }
 
     PremierKotlinAppTheme(themeMode = currentThemeMode) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-            PlayerScreen(screenPaddingValues = innerPadding) { playerSheetProxy ->
+            PlayerScreen(
+                screenPaddingValues = innerPadding,
+                onAlbumClick = { album ->
+                    navController.navigateIfNotCurrent(AlbumRoute(album))
+                },
+                onArtistClick = { artist ->
+                    navController.navigateIfNotCurrent(ArtistRoute(artist))
+                },
+            ) { playerSheetProxy ->
                 NavHost(
                     navController = navController,
                     startDestination = MainRoute,
                     enterTransition = { slideIntoContainer(
                         AnimatedContentTransitionScope.SlideDirection.Left,
-                        tween(TRANSITION_TWEEN_DURATION)
+                        tween(400)
                     ) },
                     exitTransition = { slideOutOfContainer(
                         AnimatedContentTransitionScope.SlideDirection.Left,
-                        tween(TRANSITION_TWEEN_DURATION),
+                        tween(400),
                         targetOffset = { it / 4 }
                     ) },
                     popEnterTransition = { slideIntoContainer(
                         AnimatedContentTransitionScope.SlideDirection.Right,
-                        tween(TRANSITION_TWEEN_DURATION),
+                        tween(400),
                         initialOffset = { it / 4 }
                     ) },
                     popExitTransition = { slideOutOfContainer(
                         AnimatedContentTransitionScope.SlideDirection.Right,
-                        tween(TRANSITION_TWEEN_DURATION)
+                        tween(400)
                     ) },
                     predictivePopEnterTransition = { slideIntoContainer(
                         AnimatedContentTransitionScope.SlideDirection.Right,
-                        tween(TRANSITION_TWEEN_DURATION),
+                        tween(400),
                         initialOffset = { it / 4 }
                     ) },
                     predictivePopExitTransition = { slideOutOfContainer(
                         AnimatedContentTransitionScope.SlideDirection.Right,
-                        tween(TRANSITION_TWEEN_DURATION)
+                        tween(400)
                     ) }
                 ) {
                     composable<MainRoute> {
@@ -254,7 +265,7 @@ fun SearchInputBar(
     val keyboardController = LocalSoftwareKeyboardController.current
 
     val executeSearch = {
-        if (searchQuery.isNotBlank()) {
+        if (true) {
             onSearchExecuted(searchQuery)
             keyboardController?.hide() // Hide keyboard on search
         }
@@ -283,4 +294,13 @@ fun SearchInputBar(
         ),
         singleLine = true
     )
+}
+
+private inline fun <reified T : Any> NavHostController.navigateIfNotCurrent(route: T) {
+    val currentEntry = currentBackStackEntry
+    val isAlreadyCurrent = (currentEntry?.destination?.hasRoute<T>() == true) &&
+        (currentEntry.toRoute<T>() == route)
+    if (!isAlreadyCurrent) {
+        navigate(route)
+    }
 }

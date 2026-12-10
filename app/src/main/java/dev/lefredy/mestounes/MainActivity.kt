@@ -30,7 +30,6 @@ import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.ui.MainView
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
-import dev.lefredy.mestounes.viewModel.LocalMusicViewModel
 
 class MainActivity : ComponentActivity() {
 

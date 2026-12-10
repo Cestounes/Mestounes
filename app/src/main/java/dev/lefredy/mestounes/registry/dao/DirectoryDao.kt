@@ -8,21 +8,21 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DirectoryDao {
-    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks GROUP BY directory ORDER BY directory ASC")
-    suspend fun getAll(): List<DirectoryEntity>
-    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks GROUP BY directory ORDER BY directory ASC")
-    fun getAllAsync(): Flow<List<DirectoryEntity>>
+    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks WHERE LOWER(directory) LIKE LOWER( '%' || :search || '%')  GROUP BY directory ORDER BY directory ASC")
+    suspend fun getAll(search: String = ""): List<DirectoryEntity>
+    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks WHERE LOWER(directory) LIKE LOWER( '%' || :search || '%')  GROUP BY directory ORDER BY directory ASC")
+    fun getAllAsync(search: String = ""): Flow<List<DirectoryEntity>>
 
-    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC): Flow<List<DirectoryEntity>> {
+    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC, search: String = ""): Flow<List<DirectoryEntity>> {
         return if (order == Order.ASC) {
-            getAllAsyncSortedAsc()
+            getAllAsyncSortedAsc(search)
         } else {
-            getAllAsyncSortedDesc()
+            getAllAsyncSortedDesc(search)
         }
     }
 
-    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks GROUP BY directory ORDER BY directory COLLATE NOCASE ASC")
-    fun getAllAsyncSortedAsc(): Flow<List<DirectoryEntity>>
-    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks GROUP BY directory ORDER BY directory COLLATE NOCASE DESC")
-    fun getAllAsyncSortedDesc(): Flow<List<DirectoryEntity>>
+    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks WHERE LOWER(directory) LIKE LOWER( '%' || :search || '%') GROUP BY directory ORDER BY directory COLLATE NOCASE ASC")
+    fun getAllAsyncSortedAsc(search: String = ""): Flow<List<DirectoryEntity>>
+    @Query("SELECT RTRIM(path, REPLACE(path, '/', '')) AS directory, COUNT(*) AS trackCount FROM tracks WHERE LOWER(directory) LIKE LOWER( '%' || :search || '%') GROUP BY directory ORDER BY directory COLLATE NOCASE DESC")
+    fun getAllAsyncSortedDesc(search: String = ""): Flow<List<DirectoryEntity>>
 }

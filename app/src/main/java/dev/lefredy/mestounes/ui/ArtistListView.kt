@@ -63,11 +63,12 @@ enum class ArtistSortOrder(val label: String) {
 @Composable
 fun ArtistListView(
     onArtistClick: (Artist) -> Unit = {},
+    searchQuery: String = ""
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val artistsFlow = remember(context) {
-        LocalLibrary.require(context).getEveryArtistsAsync()
+    val artistsFlow = remember(context, searchQuery) {
+        LocalLibrary.require(context).getEveryArtistsAsync(searchQuery)
     }
     val artists by artistsFlow.collectAsState(initial = emptyList())
     val favoriteArtistRefsFlow = remember(context) {
