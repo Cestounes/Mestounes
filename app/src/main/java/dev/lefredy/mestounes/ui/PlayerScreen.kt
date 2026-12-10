@@ -179,21 +179,6 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
                             translationY = -offsetDp
                         }
                 ) {
-//                    var currentTrack by remember { mutableStateOf(mediaPlayer.getCurrentTrack()) }
-//                    DisposableEffect(LocalLifecycleOwner.current) {
-//                        val listeners = Listeners()
-//                        listeners += mediaPlayer.onMediaMetadataChanged.add {
-//                            currentTrack = mediaPlayer.getCurrentTrack()
-//                        }
-//                        listeners += mediaPlayer.onPlayerReady.add {
-//                            currentTrack = mediaPlayer.getCurrentTrack()
-//                        }
-//                        listeners += mediaPlayer.onMediaItemTransition.add { new ->
-//                            currentTrack = new
-//                        }
-//                        onDispose(listeners::dispose)
-//                    }
-
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -261,31 +246,7 @@ fun MiniPlayer(
     val iconSize = 40.dp
 
     val mediaPlayer = remember { MediaPlayer.require() }
-
-//    var isPlaying by remember { mutableStateOf(mediaPlayer.isMediaPlaying()) }
-//    DisposableEffect(LocalLifecycleOwner.current) {
-//        val listeners = Listeners()
-//        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
-//            isPlaying = playing
-//        }
-//        onDispose(listeners::dispose)
-//    }
-
-//    var currentTrack by remember { mutableStateOf(mediaPlayer.getCurrentTrack()) }
-//    DisposableEffect(LocalLifecycleOwner.current) {
-//        val listeners = Listeners()
-//        listeners += mediaPlayer.onMediaItemTransition.add {
-//            Log.d("PlayerScreen", "${mediaPlayer.getCurrentTrack()}")
-//            currentTrack = mediaPlayer.getCurrentTrack()
-//        }
-//        listeners += mediaPlayer.onPlayerReady.add {
-//            currentTrack = mediaPlayer.getCurrentTrack()
-//        }
-//        onDispose(listeners::dispose)
-//    }
-
     val interactionSource = remember { MutableInteractionSource() }
-
 
     Row(
         modifier = Modifier
@@ -408,15 +369,6 @@ fun PlaybackSlider(isPlayerOpen: () -> Boolean) {
             delay(100L.milliseconds) // Update every half second
         }
     }
-
-//    var isPlaying by remember { mutableStateOf(mediaPlayer.isMediaPlaying()) }
-//    DisposableEffect(mediaPlayer.player) {
-//        val listeners = Listeners()
-//        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
-//            isPlaying = playing
-//        }
-//        onDispose(listeners::dispose)
-//    }
 
     Column (
         modifier = Modifier
