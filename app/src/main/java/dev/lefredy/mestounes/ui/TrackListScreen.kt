@@ -70,7 +70,7 @@ fun TrackListScreen(
     searchQuery: String = "",
     modifier: Modifier = Modifier,
 ) {
-    val tracks by produceState(initialValue = emptyList<Track>()) {
+    val tracks by produceState(initialValue = emptyList<Track>(), key1 = searchQuery) {
         val library = LocalLibrary.require()
         library.getTracksAsync(searchQuery).collect { loadedTracks ->
             value = loadedTracks

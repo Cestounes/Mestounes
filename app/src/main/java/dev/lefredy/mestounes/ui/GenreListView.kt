@@ -102,7 +102,7 @@ fun GenreListContent(
     var selectedGenres by remember { mutableStateOf(initialSelected) }
     val isSelectionMode = selectedGenres.isNotEmpty()
 
-    val genresFlow = remember(context, sortOrder) {
+    val genresFlow = remember(context, sortOrder, searchQuery) {
         LocalLibrary.require(context).getGenresAsync(Sort.NAME, sortOrder, searchQuery)
     }
     val genres by genresFlow.collectAsStateWithLifecycle(initialValue = emptyList())

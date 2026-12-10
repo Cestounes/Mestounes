@@ -75,7 +75,7 @@ fun DirectoryListView(
     searchQuery: String = ""
 ) {
     val context = LocalContext.current
-    val directoriesFlow = remember(context) {
+    val directoriesFlow = remember(context, searchQuery) {
         LocalLibrary.require(context)
             .getDirectoriesAsync(searchQuery)
             .catch { e ->
