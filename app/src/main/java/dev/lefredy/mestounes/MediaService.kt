@@ -6,21 +6,31 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import dev.lefredy.mestounes.registry.LibrairyDatabase
-import dev.lefredy.mestounes.viewModel.PlayerViewModel
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import dev.lefredy.mestounes.modules.DistantSource
+import dev.lefredy.mestounes.modules.FileProvider
+import dev.lefredy.mestounes.modules.MediaPlayer
+import dev.lefredy.mestounes.modules.playSessionListener
+import dev.lefredy.mestounes.registry.LocalLibrary
 
 
 class MediaService : MediaSessionService() {
-
-    private val playerViewModel = PlayerViewModel.require()
     private var exoPlayer: ExoPlayer? = null
+    private var mediaPlayerCleanup: () -> Unit = {}
+    private var playSessionListenerCleanup: () -> Unit = {}
     private var mediaSession: MediaSession? = null
+    private var localLibrary: LocalLibrary? = null
+    private var fileProvider: FileProvider? = null
+    private var distantSource: DistantSource? = null
 
     override fun onCreate() {
 
         Log.d("MediaService", "onCreate called")
 
-        val librairyDatabase = LibrairyDatabase.require(applicationContext)
+        localLibrary = LocalLibrary.require(applicationContext)
+        fileProvider = FileProvider.require(applicationContext)
+        distantSource = DistantSource.require(applicationContext)
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -30,6 +40,15 @@ class MediaService : MediaSessionService() {
         super.onCreate()
         val player = ExoPlayer
             .Builder(this)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(applicationContext)
+                    .setDataSourceFactory(
+                        DefaultDataSource.Factory(
+                            applicationContext,
+                            distantSource!!.createDynamicDataSourceFactory()
+                        )
+                    )
+            )
             .build()
             .apply {
                 setAudioAttributes(audioAttributes, true) // 'true' handles audio focus automatically
@@ -37,7 +56,8 @@ class MediaService : MediaSessionService() {
             }
         exoPlayer = player
         mediaSession = MediaSession.Builder(this, player).build()
-        playerViewModel.setupPlayer(player)
+        playSessionListenerCleanup = playSessionListener(applicationContext, player)
+        mediaPlayerCleanup = MediaPlayer.require().init(player)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
@@ -48,7 +68,8 @@ class MediaService : MediaSessionService() {
 
         Log.d("MediaService", "onDestroy called")
 
-        playerViewModel.clearPlayer()
+        mediaPlayerCleanup()
+        playSessionListenerCleanup()
         mediaSession?.run {
             player.release()
             release()

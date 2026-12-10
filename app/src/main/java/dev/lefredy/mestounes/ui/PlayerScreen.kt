@@ -1,7 +1,11 @@
 package dev.lefredy.mestounes.ui
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -14,9 +18,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -31,17 +37,22 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -49,23 +60,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.MediaItem
-import dev.lefredy.mestounes.viewModel.LocalMusicViewModel
-import dev.lefredy.mestounes.viewModel.PlayerViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.lefredy.mestounes.modules.MediaPlayer
+import dev.lefredy.mestounes.ui.component.PlayerPrimaryButtons
+import dev.lefredy.mestounes.ui.icons.Icons
+import dev.lefredy.mestounes.utils.Listeners
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -88,13 +109,6 @@ interface PlayerSheetProxy {
 @Composable
 fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content : @Composable (PlayerSheetProxy) -> Unit) {
 
-    val playerViewModel = PlayerViewModel.require()
-
-    var isPlaying by remember { mutableStateOf(playerViewModel.isPlaying) }
-    playerViewModel.onIsPlayingChanged += fun (playing: Boolean) {
-        isPlaying = playing
-    }
-
     val localWindowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -111,16 +125,13 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
             enabledValues = setOf(SheetValue.PartiallyExpanded, SheetValue.Expanded)
         )
     )
+
     fun sheetAnimationAxis(): Float {
         val rawOffset =
             try { scaffoldState.bottomSheetState.requireOffset() }
             catch (_: IllegalStateException) { slideHeight }
         val ratio = 1.0f * rawOffset / slideHeight
         return max(0.0f, min(1.0f, ratio))
-    }
-
-    fun isPlayerOpen(): Boolean {
-        return sheetAnimationAxis() < 0.8
     }
 
     val playerSheetProxy = object: PlayerSheetProxy {}
@@ -144,94 +155,11 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
                     .fillMaxWidth()
                     .fillMaxHeight()
             ) {
-
                 BackHandler(scaffoldState.bottomSheetState.currentValue == SheetValue.Expanded) {
                     scope.launch { scaffoldState.bottomSheetState.partialExpand() }
                 }
-
-//                maxHeight
-//                maxWidth
-
-                // Mini Player
-                MiniPlayer(scope, miniPlayerHeight, scaffoldState, 8.dp, ::sheetAnimationAxis)
-
-                // Full Player
-                Box(
-                    modifier = Modifier
-                        .padding(screenPaddingValues)
-                        .fillMaxWidth()
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            alpha = 1f - (sheetAnimationAxis() * 4f - 2f).clamp.sin01
-                            val offsetDp =
-                                try {
-                                    scaffoldState.bottomSheetState.requireOffset()
-                                } catch (_: IllegalStateException) {
-                                    slideHeight
-                                }
-                            translationY = -offsetDp
-                        }
-                ) {
-                    var currentMediaItem by remember { mutableStateOf<MediaItem?>(null) }
-                    playerViewModel.onMediaMetadataChanged += { metadata ->
-                        currentMediaItem = playerViewModel.getCurrentMediaItem()
-                    }
-                    playerViewModel.onPlayerReady += {
-                        currentMediaItem = playerViewModel.getCurrentMediaItem()
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            currentMediaItem?.mediaMetadata?.title?.toString() ?: "no song playing",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 18.sp,
-                            softWrap = true,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            currentMediaItem?.mediaMetadata?.artist?.toString() ?: "unknown artist",
-                            softWrap = true,
-                            fontSize = 14.sp,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Button(onClick = {
-                            scope.launch { scaffoldState.bottomSheetState.partialExpand() }
-                        }) {
-                            Text("Collapse Player")
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            val size = Modifier.size(48.dp)
-                            IconButton(
-                                onClick = {playerViewModel.prev()},
-                                modifier = Modifier.weight(1f),
-                                content = { Icons.SkipPrevious(size) }
-                            )
-                            IconButton(
-                                onClick = {
-                                    if (isPlaying) playerViewModel.stop()
-                                    else playerViewModel.play()
-                                },
-                                modifier = Modifier.weight(2f),
-                                content = { if (isPlaying) Icons.Pause(size) else Icons.Play(size) }
-                            )
-                            IconButton(
-                                onClick = {playerViewModel.skip()},
-                                modifier = Modifier.weight(1f),
-                                content = { Icons.SkipNext(size) }
-                            )
-                        }
-                        PlaybackSlider(::isPlayerOpen)
-                    }
-                }
+                if (sheetAnimationAxis() > 0.75) MiniPlayer(scope, miniPlayerHeight, scaffoldState, 8.dp, ::sheetAnimationAxis)
+                if (sheetAnimationAxis() < 0.75) FullPlayer(scope, scaffoldState, screenPaddingValues, slideHeight, ::sheetAnimationAxis)
             }
         },
         content = {
@@ -251,6 +179,116 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun FullPlayer(
+    scope: CoroutineScope,
+    scaffoldState: BottomSheetScaffoldState,
+    screenPaddingValues: PaddingValues,
+    slideHeight: Float,
+    sheetAnimationAxis: () -> Float
+) {
+    val mediaPlayer = remember { MediaPlayer.require() }
+    fun isPlayerOpen(): Boolean {
+        return sheetAnimationAxis() < 0.8
+    }
+
+    val artworkData by remember { derivedStateOf { mediaPlayer.currentMediaMetadata?.artworkData } }
+
+    val bitmap by produceState<Bitmap?>(initialValue = null, artworkData) {
+        value = withContext(Dispatchers.IO) {
+            if (artworkData != null) {
+                BitmapFactory.decodeByteArray(
+                    artworkData, 0, artworkData!!.size,
+                    BitmapFactory.Options().apply {
+                        inSampleSize = 1
+                    }
+                )
+            } else {
+                null
+            }
+        }
+    }
+
+    val artworkClipShape = RoundedCornerShape(24.dp)
+
+    Box(
+        modifier = Modifier
+            .padding(screenPaddingValues)
+            .fillMaxWidth()
+            .fillMaxHeight()
+            .graphicsLayer {
+                alpha = 1f - (sheetAnimationAxis() * 4f - 2f).clamp.sin01
+                val offsetDp =
+                    try {
+                        scaffoldState.bottomSheetState.requireOffset()
+                    } catch (_: IllegalStateException) {
+                        slideHeight
+                    }
+                translationY = -offsetDp
+            }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            // cover image
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap!!.asImageBitmap(),
+                    contentDescription = "Cover Image",
+                    modifier = Modifier
+                        .padding(32.dp, 32.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(artworkClipShape)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .padding(32.dp, 32.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(artworkClipShape)
+                ) {
+                    Text("no image")
+                }
+            }
+            Text(
+                mediaPlayer.currentTrack?.title ?: "no song playing",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 20.sp,
+                softWrap = true,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+            if (mediaPlayer.currentTrack != null) Text(
+                mediaPlayer.currentTrack?.artistsString() ?: "unknown artist", // should not use artistsString in the future
+                softWrap = true,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.primary
+            ) // TODO: navigate to said artist view upon pressing this text
+
+            if (mediaPlayer.currentTrack != null) {
+                PlaybackSlider(::isPlayerOpen)
+                PlayerPrimaryButtons(
+                    mediaPlayer.willPlay,
+                    mediaPlayer.willPlay && !mediaPlayer.isPlaying,
+                    mediaPlayer::executePrev,
+                    mediaPlayer::executeTogglePlay,
+                    mediaPlayer::executeNext,
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp, 0.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 fun MiniPlayer(
     scope: CoroutineScope,
     miniPlayerHeight: Dp,
@@ -258,27 +296,26 @@ fun MiniPlayer(
     padding: Dp,
     sheetAnimationAxis: () -> Float
 ) {
-
     val iconSize = 40.dp
-
-    val playerViewModel = PlayerViewModel.require()
-    val localMusicViewModel = LocalMusicViewModel.require()
-
-    var isPlaying by remember { mutableStateOf(playerViewModel.isPlaying) }
-    playerViewModel.onIsPlayingChanged += fun (playing: Boolean) {
-        isPlaying = playing
-    }
-
-    var currentMediaItem by remember { mutableStateOf<MediaItem?>(null) }
-    playerViewModel.onMediaMetadataChanged += { metadata ->
-        currentMediaItem = playerViewModel.getCurrentMediaItem()
-    }
-    playerViewModel.onPlayerReady += {
-        currentMediaItem = playerViewModel.getCurrentMediaItem()
-    }
-
+    val mediaPlayer = remember { MediaPlayer.require() }
     val interactionSource = remember { MutableInteractionSource() }
 
+    val artworkData by remember { derivedStateOf { mediaPlayer.currentMediaMetadata?.artworkData } }
+
+    val bitmap by produceState<Bitmap?>(initialValue = null, artworkData) {
+        value = withContext(Dispatchers.IO) {
+            if (artworkData != null) {
+                BitmapFactory.decodeByteArray(
+                    artworkData, 0, artworkData!!.size,
+                    BitmapFactory.Options().apply {
+                        inSampleSize = 4
+                    }
+                )
+            } else {
+                null
+            }
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -298,7 +335,8 @@ fun MiniPlayer(
         horizontalArrangement = Arrangement.spacedBy(padding)
     ) {
         val artboardShape = RoundedCornerShape(percent = 50)
-        Box(
+        if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "", Modifier.size(miniPlayerHeight - padding * 2).clip(artboardShape))
+        else Box(
             modifier = Modifier
                 .size(miniPlayerHeight - padding * 2)
                 .border(
@@ -313,9 +351,9 @@ fun MiniPlayer(
         Box(
             modifier = Modifier.weight(1f, fill = true)
         ) {
-            Column() {
+            Column {
                 Text(
-                    currentMediaItem?.mediaMetadata?.title?.toString() ?: "no song playing",
+                    mediaPlayer.currentTrack?.title ?: "no song playing",
                     modifier = Modifier.basicMarquee(
                         iterations = Int.MAX_VALUE,
                         initialDelayMillis = 3000,
@@ -328,7 +366,7 @@ fun MiniPlayer(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    currentMediaItem?.mediaMetadata?.artist?.toString() ?: "unknown artist",
+                    mediaPlayer.currentTrack?.artistsString() ?: "unknown artist",
                     softWrap = false,
                     fontSize = 14.sp,
                     overflow = TextOverflow.Ellipsis,
@@ -336,27 +374,28 @@ fun MiniPlayer(
                 )
             }
         }
-        Row() {
+        if (mediaPlayer.currentTrack != null) Row {
             val size = Modifier.size(iconSize)
             IconButton(
                 enabled = 0.9f < sheetAnimationAxis(),
                 modifier = size,
-                onClick = playerViewModel::prev,
+                onClick = mediaPlayer::executePrev,
                 content = { Icons.SkipPrevious(size, MaterialTheme.colorScheme.primary) }
             )
             IconButton(
                 enabled = 0.9f < sheetAnimationAxis(),
                 modifier = size,
-                onClick = { if (isPlaying) playerViewModel.stop() else playerViewModel.play() },
+                onClick = { if (mediaPlayer.isPlaying) mediaPlayer.executePause() else mediaPlayer.executePlay() },
                 content = {
-                    if (isPlaying) Icons.Pause(size)
+                    if (mediaPlayer.willPlay && !mediaPlayer.isPlaying) LoadingIndicator(modifier = size.semantics{contentDescription = "Loading"}, color = LocalContentColor.current)
+                    else if (mediaPlayer.isPlaying) Icons.Pause(size)
                     else Icons.Play(size)
                 }
             )
             IconButton(
                 enabled = 0.9f < sheetAnimationAxis(),
                 modifier = size,
-                onClick = playerViewModel::skip,
+                onClick = mediaPlayer::executeNext,
                 content = { Icons.SkipNext(size, MaterialTheme.colorScheme.primary) }
             )
         }
@@ -381,40 +420,41 @@ fun millisToText(millis: Long): String {
 }
 
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlaybackSlider(isPlayerOpen: () -> Boolean) {
-    val playerViewModel = PlayerViewModel.require()
+    val mediaPlayer = remember { MediaPlayer.require() }
     var currentPosition by remember { mutableFloatStateOf(0f) }
     var isSeeking by remember { mutableStateOf(false) }
-    var mediaDuration by remember { mutableLongStateOf(playerViewModel.duration.coerceAtLeast(1L)) }
-    var mediaCurrentPosition by remember { mutableLongStateOf(playerViewModel.currentPosition) }
+    var mediaDuration by remember { mutableLongStateOf(mediaPlayer.getCurrentDuration().coerceAtLeast(1L)) }
+    var mediaCurrentPosition by remember { mutableLongStateOf(mediaPlayer.getCurrentPosition()) }
 
     // Update current position periodically while playing
-    LaunchedEffect(playerViewModel) {
+    LaunchedEffect(LocalLifecycleOwner.current) {
         while (true) {
 //            Log.d("MainActivity", "effect iteration (${isPlayerOpen()})")
             if (!isSeeking && isPlayerOpen()) {
-                currentPosition = playerViewModel.currentPosition.toFloat() / playerViewModel.duration.coerceAtLeast(1L).toFloat()
-                mediaCurrentPosition = playerViewModel.currentPosition
-                mediaDuration = playerViewModel.duration
+                currentPosition = mediaPlayer.getCurrentPosition().toFloat() / mediaPlayer.getCurrentDuration().coerceAtLeast(1L).toFloat()
+                mediaCurrentPosition = mediaPlayer.getCurrentPosition()
+                mediaDuration = mediaPlayer.getCurrentDuration()
             }
             delay(100L.milliseconds) // Update every half second
         }
     }
+
     Column (
         modifier = Modifier
             .padding(24.dp)
     ) {
         InteractiveWavySlider(
             value = currentPosition,
+            enabled = mediaPlayer.willPlay,
             onValueChange = { newValue ->
                 isSeeking = true
                 currentPosition = newValue
-                mediaCurrentPosition = (currentPosition * playerViewModel.duration).toLong()
+                mediaCurrentPosition = (currentPosition * mediaPlayer.getCurrentDuration()).toLong()
             },
             onValueChangeFinished = {
-                playerViewModel.seekTo((currentPosition * playerViewModel.duration).toLong())
+                mediaPlayer.executeSeek((currentPosition * mediaPlayer.getCurrentDuration()).toLong())
                 isSeeking = false
             },
             modifier = Modifier.fillMaxWidth()
@@ -424,14 +464,13 @@ fun PlaybackSlider(isPlayerOpen: () -> Boolean) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(millisToText(mediaCurrentPosition))
-            Text(if (mediaDuration == 0L) "" else millisToText(mediaDuration))
+            Text(if (mediaDuration <= 0L) "" else millisToText(mediaDuration))
         }
     }
 
 }
 
 @SuppressLint("UseOfNonLambdaOffsetOverload")
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InteractiveWavySlider(
     value: Float,
@@ -474,21 +513,23 @@ fun InteractiveWavySlider(
     ) {
         LinearWavyProgressIndicator(
             progress = { value.coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth(),
-            wavelength = 24.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(12.dp),
+            wavelength = 40.dp,
             stopSize = 0.dp,
-            amplitude = { 1f },
-//            color = MaterialTheme.colorScheme.tertiary,
-//            trackColor = MaterialTheme.colorScheme.secondary,
-            gapSize = (-1).dp,
-            waveSpeed = 10.dp
+            amplitude = { prg -> (if (0.05f < prg && prg < 0.95f) 1f else 0f) * (if (enabled) 1f else 0f) },
+            gapSize = 0.dp,
+            waveSpeed = 18.dp,
+            stroke = Stroke(6 * LocalDensity.current.density, cap = StrokeCap.Round),
+            trackStroke = Stroke(6 * LocalDensity.current.density, cap = StrokeCap.Round)
         )
         Box(
             modifier = Modifier
-                .width(4.dp)
-                .height(20.dp)
+                .width(6.dp)
+                .height(24.dp)
                 .offset(x = with(LocalDensity.current) { (value * widthPx).toDp() }, y = 0.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(RoundedCornerShape(3.dp))
                 .background(MaterialTheme.colorScheme.primary)
         )
     }

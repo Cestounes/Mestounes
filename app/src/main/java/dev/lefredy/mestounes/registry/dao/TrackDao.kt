@@ -1,38 +1,82 @@
 package dev.lefredy.mestounes.registry.dao
 
 import androidx.room3.*
+import dev.lefredy.mestounes.core.Order
+import dev.lefredy.mestounes.core.Sort
 import dev.lefredy.mestounes.registry.entity.*
+import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface LibrairyDao {
-    @Insert
-    suspend fun insertTrack(track: Track)
+interface TrackDao {
+    @Upsert
+    suspend fun upsert(trackEntity: TrackEntity)
 
     @Delete
-    suspend fun deleteTrack(track: Track)
+    suspend fun delete(trackEntity: TrackEntity)
 
-    @Query("SELECT * FROM Track")
-    suspend fun getAllTrack(): List<Track>
+    @Transaction @Query("SELECT * FROM tracks")
+    suspend fun getAll(): List<TrackWithArtist>
+    @Transaction @Query("SELECT * FROM tracks")
+    fun getAllAsync(): Flow<List<TrackWithArtist>>
 
-    @Query("SELECT * FROM Track WHERE trackId = :trackId")
-    suspend fun getOneTrack(trackId: Long): Track
+    @Transaction @Query("SELECT * FROM tracks WHERE path = :path")
+    suspend fun get(path: String): TrackWithArtist?
+    @Transaction @Query("SELECT * FROM tracks WHERE path = :path")
+    fun getAsync(path: String): Flow<TrackWithArtist?>
 
-    @Query("SELECT * FROM Track WHERE album = :albumId")
-    suspend fun getTrackByAlbum(albumId: Long): List<Track>
+    @Transaction @Query("SELECT * FROM tracks WHERE path = :path")
+    suspend fun getRaw(path: String): TrackEntity?
+    @Transaction @Query("SELECT * FROM tracks WHERE path = :path")
+    fun getRawAsync(path: String): Flow<TrackEntity?>
 
-    @Query("SELECT * FROM Track WHERE albumArtist = :albumArtistId")
-    suspend fun getTrackByAlbumArtist(albumArtistId: Long): List<Track>
+    @Transaction @Query("SELECT * FROM tracks WHERE album = :album AND albumArtist = :albumArtist")
+    suspend fun getByAlbum(album: String, albumArtist: String): List<TrackWithArtist>
+    @Transaction @Query("SELECT * FROM tracks WHERE album = :album AND albumArtist = :albumArtist")
+    fun getByAlbumAsync(album: String, albumArtist: String): Flow<List<TrackWithArtist>>
 
-    @Query("SELECT * FROM Track WHERE path = :path")
-    suspend fun getTrackByPath(path: String): Track
+    @Transaction @Query("SELECT * FROM tracks WHERE album = :album AND albumArtist = :albumArtist ORDER BY trackNumber, discNumber")
+    suspend fun getByAlbumOrdered(album: String, albumArtist: String): List<TrackWithArtist>
+    @Transaction @Query("SELECT * FROM tracks WHERE album = :album AND albumArtist = :albumArtist ORDER BY trackNumber, discNumber")
+    fun getByAlbumOrderedAsync(album: String, albumArtist: String): Flow<List<TrackWithArtist>>
 
-    @Transaction
-    @Query("SELECT * FROM Track WHERE trackId = :trackId")
-    suspend fun getOneTrackWithArtist(trackId: Long): TrackWithArtist
+    @Transaction @Query("SELECT * FROM tracks WHERE albumArtist = :albumArtist")
+    suspend fun getByAlbumArtist(albumArtist: String): List<TrackWithArtist>
+    @Transaction @Query("SELECT * FROM tracks WHERE albumArtist = :albumArtist")
+    fun getByAlbumArtistAsync(albumArtist: String): Flow<List<TrackWithArtist>>
 
-    @Transaction
-    @Query("SELECT * FROM Track WHERE path = :path")
-    suspend fun getTrackByPathWithArtist(path: String): TrackWithArtist
+    @Transaction @Query("SELECT * FROM tracks WHERE RTRIM(path, REPLACE(path, '/', '')) = :directory ORDER BY path")
+    suspend fun getByDirectory(directory: String): List<TrackWithArtist>
+    @Transaction @Query("SELECT * FROM tracks WHERE RTRIM(path, REPLACE(path, '/', '')) = :directory ORDER BY path")
+    fun getByDirectoryAsync(directory: String): Flow<List<TrackWithArtist>>
 
+    @Transaction @Query("SELECT t.* FROM tracks t WHERE EXISTS (SELECT 1 FROM genres g WHERE g.trackPath = t.path and g.name = :genre) ORDER BY t.title")
+    suspend fun getByGenre(genre: String): List<TrackWithArtist>
+    @Transaction @Query("SELECT t.* FROM tracks t WHERE EXISTS (SELECT 1 FROM genres g WHERE g.trackPath = t.path and g.name = :genre) ORDER BY t.title")
+    fun getByGenreAsync(genre: String): Flow<List<TrackWithArtist>>
 
+    @Transaction @Query("SELECT t.* FROM tracks t WHERE EXISTS (SELECT 1 FROM artists a WHERE a.trackPath = t.path and a.name = :artist) ORDER BY t.album, t.discNumber, t.trackNumber")
+    suspend fun getByArtist(artist: String): List<TrackWithArtist>
+    @Transaction @Query("SELECT t.* FROM tracks t WHERE EXISTS (SELECT 1 FROM artists a WHERE a.trackPath = t.path and a.name = :artist) ORDER BY t.album, t.discNumber, t.trackNumber")
+    fun getByArtistAsync(artist: String): Flow<List<TrackWithArtist>>
+
+    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC): Flow<List<TrackWithArtist>> {
+        return if (order == Order.ASC) when (sort) {
+            Sort.NAME -> getAllAsyncSortedNameAsc()
+            Sort.DATE -> getAllAsyncSortedDateAsc()
+            else -> getAllAsyncSortedNameAsc()
+        } else when (sort) {
+            Sort.NAME -> getAllAsyncSortedNameDesc()
+            Sort.DATE -> getAllAsyncSortedDateDesc()
+            else -> getAllAsyncSortedNameDesc()
+        }
+    }
+
+    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE ASC")
+    fun getAllAsyncSortedNameAsc(): Flow<List<TrackWithArtist>>
+    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE DESC")
+    fun getAllAsyncSortedNameDesc(): Flow<List<TrackWithArtist>>
+    @Query("SELECT * FROM tracks ORDER BY date ASC, title COLLATE NOCASE")
+    fun getAllAsyncSortedDateAsc(): Flow<List<TrackWithArtist>>
+    @Query("SELECT * FROM tracks ORDER BY date DESC, title COLLATE NOCASE")
+    fun getAllAsyncSortedDateDesc(): Flow<List<TrackWithArtist>>
 }

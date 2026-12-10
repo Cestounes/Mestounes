@@ -45,6 +45,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.security.crypto)
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")
     implementation("androidx.constraintlayout:constraintlayout-compose:1.1.2")
 //    implementation("com.github.mahozad:wavy-slider:0.8.0")
@@ -69,6 +70,7 @@ dependencies {
     androidTestImplementation("androidx.navigation:navigation-testing:$nav_version")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
 
     val room_version = "3.0.3"
     implementation("androidx.room3:room3-runtime:$room_version")
