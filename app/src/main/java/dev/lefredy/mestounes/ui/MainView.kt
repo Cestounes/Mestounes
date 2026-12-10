@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -103,7 +105,15 @@ fun MainView() {
 
     PremierKotlinAppTheme(themeMode = currentThemeMode) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-            PlayerScreen(screenPaddingValues = innerPadding) { playerSheetProxy ->
+            PlayerScreen(
+                screenPaddingValues = innerPadding,
+                onAlbumClick = { album ->
+                    navController.navigateIfNotCurrent(AlbumRoute(album))
+                },
+                onArtistClick = { artist ->
+                    navController.navigateIfNotCurrent(ArtistRoute(artist))
+                },
+            ) { playerSheetProxy ->
                 NavHost(
                     navController = navController,
                     startDestination = MainRoute,
@@ -275,4 +285,13 @@ fun SearchInputBar(
         ),
         singleLine = true
     )
+}
+
+private inline fun <reified T : Any> NavHostController.navigateIfNotCurrent(route: T) {
+    val currentEntry = currentBackStackEntry
+    val isAlreadyCurrent = (currentEntry?.destination?.hasRoute<T>() == true) &&
+        (currentEntry.toRoute<T>() == route)
+    if (!isAlreadyCurrent) {
+        navigate(route)
+    }
 }

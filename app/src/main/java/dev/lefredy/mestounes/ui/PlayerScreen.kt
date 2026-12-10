@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.lerp
@@ -65,19 +66,29 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.lefredy.mestounes.core.Album
+import dev.lefredy.mestounes.core.Artist
 import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.ui.component.PlayerPrimaryButtons
 import dev.lefredy.mestounes.ui.icons.Icons
@@ -107,7 +118,12 @@ interface PlayerSheetProxy {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content : @Composable (PlayerSheetProxy) -> Unit) {
+fun PlayerScreen(
+    screenPaddingValues: PaddingValues = PaddingValues(),
+    onAlbumClick: (Album) -> Unit = {},
+    onArtistClick: (Artist) -> Unit = {},
+    content: @Composable (PlayerSheetProxy) -> Unit,
+) {
 
     val localWindowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
@@ -159,7 +175,15 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
                     scope.launch { scaffoldState.bottomSheetState.partialExpand() }
                 }
                 if (sheetAnimationAxis() > 0.75) MiniPlayer(scope, miniPlayerHeight, scaffoldState, 8.dp, ::sheetAnimationAxis)
-                if (sheetAnimationAxis() < 0.75) FullPlayer(scope, scaffoldState, screenPaddingValues, slideHeight, ::sheetAnimationAxis)
+                if (sheetAnimationAxis() < 0.75) FullPlayer(
+                    scope = scope,
+                    scaffoldState = scaffoldState,
+                    screenPaddingValues = screenPaddingValues,
+                    slideHeight = slideHeight,
+                    sheetAnimationAxis = ::sheetAnimationAxis,
+                    onAlbumClick = onAlbumClick,
+                    onArtistClick = onArtistClick,
+                )
             }
         },
         content = {
@@ -184,11 +208,21 @@ fun FullPlayer(
     scaffoldState: BottomSheetScaffoldState,
     screenPaddingValues: PaddingValues,
     slideHeight: Float,
-    sheetAnimationAxis: () -> Float
+    sheetAnimationAxis: () -> Float,
+    onAlbumClick: (Album) -> Unit = {},
+    onArtistClick: (Artist) -> Unit = {},
 ) {
     val mediaPlayer = remember { MediaPlayer.require() }
+    val currentTrack = mediaPlayer.currentTrack
     fun isPlayerOpen(): Boolean {
         return sheetAnimationAxis() < 0.8
+    }
+
+    fun navigateAndCollapse(navigate: () -> Unit) {
+        if (isPlayerOpen()) {
+            navigate()
+            scope.launch { scaffoldState.bottomSheetState.partialExpand() }
+        }
     }
 
     val artworkData by remember { derivedStateOf { mediaPlayer.currentMediaMetadata?.artworkData } }
@@ -209,6 +243,21 @@ fun FullPlayer(
     }
 
     val artworkClipShape = RoundedCornerShape(24.dp)
+    val artworkContainerModifier = Modifier
+        .padding(32.dp)
+        .fillMaxWidth()
+        .aspectRatio(1f)
+        .clip(artworkClipShape)
+        .background(MaterialTheme.colorScheme.surfaceVariant)
+        .let { base ->
+            if (currentTrack != null) {
+                base.clickable(onClickLabel = "Open album ${currentTrack.album}") {
+                    navigateAndCollapse { onAlbumClick(currentTrack.obtainAlbum()) }
+                }
+            } else {
+                base
+            }
+        }
 
     Box(
         modifier = Modifier
@@ -233,44 +282,44 @@ fun FullPlayer(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // cover image
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap!!.asImageBitmap(),
-                    contentDescription = "Cover Image",
-                    modifier = Modifier
-                        .padding(32.dp, 32.dp)
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(artworkClipShape)
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .padding(32.dp, 32.dp)
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(artworkClipShape)
-                ) {
-                    Text("no image")
+            Box(
+                modifier = artworkContainerModifier,
+                contentAlignment = Alignment.Center,
+            ) {
+                val coverBitmap = bitmap
+                if (coverBitmap != null) {
+                    Image(
+                        bitmap = coverBitmap.asImageBitmap(),
+                        contentDescription = currentTrack?.let { "Album cover for ${it.album}" } ?: "Cover Image",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icons.MusicNote(
+                        modifier = Modifier.size(96.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        description = currentTrack?.let { "Album cover for ${it.album}" } ?: "No cover image",
+                    )
                 }
             }
             Text(
-                mediaPlayer.currentTrack?.title ?: "no song playing",
+                text = currentTrack?.title ?: "no song playing",
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 20.sp,
                 softWrap = true,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp),
             )
-            if (mediaPlayer.currentTrack != null) Text(
-                mediaPlayer.currentTrack?.artistsString() ?: "unknown artist", // should not use artistsString in the future
-                softWrap = true,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.primary
-            ) // TODO: navigate to said artist view upon pressing this text
+            if (currentTrack != null) {
+                TrackArtistLinks(
+                    artists = currentTrack.artists.toList(),
+                    onArtistClick = { artist ->
+                        navigateAndCollapse { onArtistClick(artist) }
+                    },
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                )
 
-            if (mediaPlayer.currentTrack != null) {
                 PlaybackSlider(::isPlayerOpen)
                 PlayerPrimaryButtons(
                     mediaPlayer.willPlay,
@@ -285,6 +334,71 @@ fun FullPlayer(
             }
         }
     }
+}
+
+@Composable
+internal fun TrackArtistLinks(
+    artists: List<Artist>,
+    onArtistClick: (Artist) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val validArtists = remember(artists) {
+        artists.filter { it.name.isNotBlank() }
+    }
+    val currentOnArtistClick by rememberUpdatedState(onArtistClick)
+    val linkColor = MaterialTheme.colorScheme.primary
+    val separatorColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    if (validArtists.isEmpty()) {
+        Text(
+            text = "Unknown",
+            softWrap = true,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            color = separatorColor,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val linkStyles = remember(linkColor) {
+        TextLinkStyles(
+            style = SpanStyle(color = linkColor),
+            pressedStyle = SpanStyle(
+                color = linkColor.copy(alpha = 0.65f),
+                textDecoration = TextDecoration.Underline,
+            ),
+        )
+    }
+
+    val annotatedArtists = remember(validArtists, linkStyles, separatorColor) {
+        buildAnnotatedString {
+            validArtists.forEachIndexed { index, artist ->
+                if (index > 0) {
+                    withStyle(SpanStyle(color = separatorColor)) {
+                        append(", ")
+                    }
+                }
+                withLink(
+                    LinkAnnotation.Clickable(
+                        tag = "artist_$index",
+                        styles = linkStyles,
+                    ) { currentOnArtistClick(artist) }
+                ) {
+                    append(artist.name)
+                }
+            }
+        }
+    }
+
+    Text(
+        text = annotatedArtists,
+        softWrap = true,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        modifier = modifier,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
