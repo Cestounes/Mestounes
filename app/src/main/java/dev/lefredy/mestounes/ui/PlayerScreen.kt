@@ -94,17 +94,6 @@ interface PlayerSheetProxy {
 @Composable
 fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content : @Composable (PlayerSheetProxy) -> Unit) {
 
-    val mediaPlayer = remember { MediaPlayer.require() }
-
-//    var isPlaying by remember { mutableStateOf(mediaPlayer.isMediaPlaying()) }
-//    DisposableEffect(LocalLifecycleOwner.current) {
-//        val listeners = Listeners()
-//        listeners += mediaPlayer.onIsPlayingChanged.add { playing: Boolean ->
-//            isPlaying = playing
-//        }
-//        onDispose(listeners::dispose)
-//    }
-
     val localWindowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -121,16 +110,13 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
             enabledValues = setOf(SheetValue.PartiallyExpanded, SheetValue.Expanded)
         )
     )
+
     fun sheetAnimationAxis(): Float {
         val rawOffset =
             try { scaffoldState.bottomSheetState.requireOffset() }
             catch (_: IllegalStateException) { slideHeight }
         val ratio = 1.0f * rawOffset / slideHeight
         return max(0.0f, min(1.0f, ratio))
-    }
-
-    fun isPlayerOpen(): Boolean {
-        return sheetAnimationAxis() < 0.8
     }
 
     val playerSheetProxy = object: PlayerSheetProxy {}
@@ -154,68 +140,11 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
                     .fillMaxWidth()
                     .fillMaxHeight()
             ) {
-
                 BackHandler(scaffoldState.bottomSheetState.currentValue == SheetValue.Expanded) {
                     scope.launch { scaffoldState.bottomSheetState.partialExpand() }
                 }
-
-                // Mini Player
                 MiniPlayer(scope, miniPlayerHeight, scaffoldState, 8.dp, ::sheetAnimationAxis)
-
-                // Full Player
-                Box(
-                    modifier = Modifier
-                        .padding(screenPaddingValues)
-                        .fillMaxWidth()
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            alpha = 1f - (sheetAnimationAxis() * 4f - 2f).clamp.sin01
-                            val offsetDp =
-                                try {
-                                    scaffoldState.bottomSheetState.requireOffset()
-                                } catch (_: IllegalStateException) {
-                                    slideHeight
-                                }
-                            translationY = -offsetDp
-                        }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            mediaPlayer.currentTrack?.title ?: "no song playing",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 20.sp,
-                            softWrap = true,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
-                        if (mediaPlayer.currentTrack != null) Text(
-                            mediaPlayer.currentTrack?.artistsString() ?: "unknown artist", // should not use artistsString in the future
-                            softWrap = true,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.primary
-                        ) // TODO: navigate to said artist view upon pressing this text
-                        Button(onClick = {
-                            scope.launch { scaffoldState.bottomSheetState.partialExpand() }
-                        }) {
-                            Text("Collapse Player")
-                        }
-                        if (mediaPlayer.currentTrack != null) PlaybackSlider(::isPlayerOpen)
-                        if (mediaPlayer.currentTrack != null) PlayerPrimaryButtons(
-                            mediaPlayer.willPlay,
-                            mediaPlayer.willPlay && !mediaPlayer.isPlaying,
-                            mediaPlayer::executePrev,
-                            mediaPlayer::executeTogglePlay,
-                            mediaPlayer::executeNext,
-                            Modifier.fillMaxWidth().padding(24.dp, 0.dp)
-                        )
-                    }
-                }
+                FullPlayer(scope, scaffoldState, screenPaddingValues, slideHeight, ::sheetAnimationAxis)
             }
         },
         content = {
@@ -231,6 +160,75 @@ fun PlayerScreen(screenPaddingValues: PaddingValues = PaddingValues(), content :
             }
         }
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FullPlayer(
+    scope: CoroutineScope,
+    scaffoldState: BottomSheetScaffoldState,
+    screenPaddingValues: PaddingValues,
+    slideHeight: Float,
+    sheetAnimationAxis: () -> Float
+) {
+    val mediaPlayer = remember { MediaPlayer.require() }
+    fun isPlayerOpen(): Boolean {
+        return sheetAnimationAxis() < 0.8
+    }
+
+    Box(
+        modifier = Modifier
+            .padding(screenPaddingValues)
+            .fillMaxWidth()
+            .fillMaxHeight()
+            .graphicsLayer {
+                alpha = 1f - (sheetAnimationAxis() * 4f - 2f).clamp.sin01
+                val offsetDp =
+                    try {
+                        scaffoldState.bottomSheetState.requireOffset()
+                    } catch (_: IllegalStateException) {
+                        slideHeight
+                    }
+                translationY = -offsetDp
+            }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                mediaPlayer.currentTrack?.title ?: "no song playing",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 20.sp,
+                softWrap = true,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+            if (mediaPlayer.currentTrack != null) Text(
+                mediaPlayer.currentTrack?.artistsString() ?: "unknown artist", // should not use artistsString in the future
+                softWrap = true,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.primary
+            ) // TODO: navigate to said artist view upon pressing this text
+            Button(onClick = {
+                scope.launch { scaffoldState.bottomSheetState.partialExpand() }
+            }) {
+                Text("Collapse Player")
+            }
+            if (mediaPlayer.currentTrack != null) PlaybackSlider(::isPlayerOpen)
+            if (mediaPlayer.currentTrack != null) PlayerPrimaryButtons(
+                mediaPlayer.willPlay,
+                mediaPlayer.willPlay && !mediaPlayer.isPlaying,
+                mediaPlayer::executePrev,
+                mediaPlayer::executeTogglePlay,
+                mediaPlayer::executeNext,
+                Modifier.fillMaxWidth().padding(24.dp, 0.dp)
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
