@@ -11,12 +11,14 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import dev.lefredy.mestounes.modules.DistantSource
 import dev.lefredy.mestounes.modules.FileProvider
 import dev.lefredy.mestounes.modules.MediaPlayer
+import dev.lefredy.mestounes.modules.playSessionListener
 import dev.lefredy.mestounes.registry.LocalLibrary
 
 
 class MediaService : MediaSessionService() {
     private var exoPlayer: ExoPlayer? = null
     private var mediaPlayerCleanup: () -> Unit = {}
+    private var playSessionListenerCleanup: () -> Unit = {}
     private var mediaSession: MediaSession? = null
     private var localLibrary: LocalLibrary? = null
     private var fileProvider: FileProvider? = null
@@ -54,6 +56,7 @@ class MediaService : MediaSessionService() {
             }
         exoPlayer = player
         mediaSession = MediaSession.Builder(this, player).build()
+        playSessionListenerCleanup = playSessionListener(applicationContext, player)
         mediaPlayerCleanup = MediaPlayer.require().init(player)
     }
 
@@ -66,6 +69,7 @@ class MediaService : MediaSessionService() {
         Log.d("MediaService", "onDestroy called")
 
         mediaPlayerCleanup()
+        playSessionListenerCleanup()
         mediaSession?.run {
             player.release()
             release()
