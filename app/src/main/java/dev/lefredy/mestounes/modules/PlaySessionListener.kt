@@ -6,37 +6,24 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import dev.lefredy.mestounes.core.PlaySession
 import dev.lefredy.mestounes.core.Track
+import dev.lefredy.mestounes.registry.LocalLibrary
+import dev.lefredy.mestounes.storage.SettingsPreferences
+import dev.lefredy.mestounes.storage.Stockage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.util.UUID
+import kotlin.coroutines.CoroutineContext
 
 private const val TAG = "PlaySessionListener"
 
 enum class Action {
     START, STOP, FOLLOW, END, SKIP, PREV, SEEKFORWARD, SEEKBACKWARD
-}
-
-data class PlaySession (
-    val trackId: UUID?,
-    val trackPath: String,
-    val startMs: Long,
-    val endMs: Long,
-    val startAction: Action,
-    val endAction: Action,
-    val timestamp: Long
-) {
-    override fun toString(): String {
-        return """
-            PlaySession (
-                trackId: $trackId,
-                trackPath: $trackPath,
-                startMs: $startMs,
-                endMs: $endMs,
-                startAction: ${startAction.name},
-                endAction: ${endAction.name},
-                timestamp: $timestamp
-            )
-        """.trimIndent()
-    }
 }
 
 interface PlayTracker {
@@ -84,7 +71,7 @@ class PlayerEventStop(
 
             if (track != null) {
                 return PlaySession(
-                    trackId, track.path, startMs, ms,
+                    trackId?.toString(), track.path, startMs, ms,
                     startAction ?: Action.START, Action.STOP,
                     timestamp
                 )
@@ -113,7 +100,7 @@ class PlayerEventEnd(
 
             if (track != null) {
                 return PlaySession(
-                    trackId, track.path, startMs, ms,
+                    trackId?.toString(), track.path, startMs, ms,
                     startAction ?: Action.START, Action.END,
                     timestamp
                 )
@@ -144,7 +131,7 @@ class PlayerEventFollow(
 
             if (track != null) {
                 return PlaySession(
-                    trackId, track.path, startMs, fromMs,
+                    trackId?.toString(), track.path, startMs, fromMs,
                     startAction ?: Action.START, Action.END,
                     timestamp
                 )
@@ -175,7 +162,7 @@ class PlayerEventSkip(
 
             if (track != null) {
                 return PlaySession(
-                    trackId, track.path, startMs, fromMs,
+                    trackId?.toString(), track.path, startMs, fromMs,
                     startAction ?: Action.START, Action.SKIP,
                     timestamp
                 )
@@ -206,7 +193,7 @@ class PlayerEventPrev(
 
             if (track != null) {
                 return PlaySession(
-                    trackId, track.path, startMs, fromMs,
+                    trackId?.toString(), track.path, startMs, fromMs,
                     startAction ?: Action.START, Action.PREV,
                     timestamp
                 )
@@ -237,7 +224,7 @@ class PlayerEventSeekForward(
 
             if (track != null) {
                 return PlaySession(
-                    trackId, track.path, startMs, fromMs,
+                    trackId?.toString(), track.path, startMs, fromMs,
                     startAction ?: Action.START, Action.SEEKFORWARD,
                     timestamp
                 )
@@ -268,7 +255,7 @@ class PlayerEventSeekBackward(
 
             if (track != null) {
                 return PlaySession(
-                    trackId, track.path, startMs, fromMs,
+                    trackId?.toString(), track.path, startMs, fromMs,
                     startAction ?: Action.START, Action.SEEKBACKWARD,
                     timestamp
                 )
@@ -283,6 +270,10 @@ class PlayerEventSeekBackward(
  * It's lifecycle correspond to MediaService
  */
 fun playSessionListener(context: Context, player: Player): () -> Unit {
+    val scope = CoroutineScope(Dispatchers.IO)
+    val settings = SettingsPreferences(context)
+    val localLibrary = LocalLibrary.require(context)
+    val stockage = Stockage(context)
     val eventQueue: MutableList<PlayerEvent> = mutableListOf()
     val currentlyPlaying = object : PlayTracker {
         override var currentItem: MediaItem? = null
@@ -295,12 +286,12 @@ fun playSessionListener(context: Context, player: Player): () -> Unit {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             super.onPlayWhenReadyChanged(playWhenReady, reason)
             if (playWhenReady) {
-                Log.d(TAG, "pwrSTART")
+//                Log.d(TAG, "pwrSTART")
                 val mi = player.currentMediaItem
                 if (mi != null) eventQueue.add(PlayerEventStart(mi, player.currentPosition))
                 // Playback requested / resumed
             } else {
-                Log.d(TAG, "pwrSTOP")
+//                Log.d(TAG, "pwrSTOP")
                 eventQueue.add(PlayerEventStop(player.currentPosition))
                 // Paused (check reason: e.g., PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             }
@@ -313,22 +304,22 @@ fun playSessionListener(context: Context, player: Player): () -> Unit {
                 Player.DISCONTINUITY_REASON_SEEK -> {
                     when {
                         newPosition.mediaItemIndex > oldPosition.mediaItemIndex -> {
-                            Log.d(TAG, "pdcSKIP")
+//                            Log.d(TAG, "pdcSKIP")
                             val mi = newPosition.mediaItem
                             if (mi != null) eventQueue.add(PlayerEventSkip(mi, oldPosition.positionMs, newPosition.positionMs))
                         }
                         newPosition.mediaItemIndex < oldPosition.mediaItemIndex -> {
-                            Log.d(TAG, "pdcPREV")
+//                            Log.d(TAG, "pdcPREV")
                             val mi = newPosition.mediaItem
                             if (mi != null) eventQueue.add(PlayerEventPrev(mi, oldPosition.positionMs, newPosition.positionMs))
                         }
                         else -> {
                             if (oldPosition.positionMs < newPosition.positionMs) {
-                                Log.d(TAG, "pdcSEEKFORARD")
+//                                Log.d(TAG, "pdcSEEKFORARD")
                                 val mi = newPosition.mediaItem
                                 if (mi != null) eventQueue.add(PlayerEventSeekForward(mi, oldPosition.positionMs, newPosition.positionMs))
                             } else {
-                                Log.d(TAG, "pdcSEEKBACWARD")
+//                                Log.d(TAG, "pdcSEEKBACWARD")
                                 val mi = newPosition.mediaItem
                                 if (mi != null) eventQueue.add(PlayerEventSeekBackward(mi, oldPosition.positionMs, newPosition.positionMs))
                             }
@@ -337,13 +328,13 @@ fun playSessionListener(context: Context, player: Player): () -> Unit {
 //                    Log.d(TAG, "pdcSEEK")
                 }
                 Player.DISCONTINUITY_REASON_AUTO_TRANSITION -> {
-                    Log.d(TAG, "pdcFOLLOW")
+//                    Log.d(TAG, "pdcFOLLOW")
                     val mi = newPosition.mediaItem
                     if (mi != null) eventQueue.add(PlayerEventFollow(mi, oldPosition.positionMs, newPosition.positionMs))
                     // Track ended naturally and moved to next item
                 }
                 Player.DISCONTINUITY_REASON_REMOVE -> {
-                    Log.d(TAG, "pdcREMOVED") // == STOP
+//                    Log.d(TAG, "pdcREMOVED") // == STOP
                     eventQueue.add(PlayerEventStop(player.currentPosition))
                 }
             }
@@ -351,7 +342,7 @@ fun playSessionListener(context: Context, player: Player): () -> Unit {
         override fun onPlaybackStateChanged(playbackState: Int) {
             super.onPlaybackStateChanged(playbackState)
             if (playbackState == Player.STATE_ENDED) {
-                Log.d(TAG, "pwrEND")
+//                Log.d(TAG, "pwrEND")
                 eventQueue.add(PlayerEventEnd(player.currentPosition))
                 // The entire queue has finished playing
                 player.pause()
@@ -367,12 +358,30 @@ fun playSessionListener(context: Context, player: Player): () -> Unit {
                     Player.EVENT_POSITION_DISCONTINUITY,
                 )
             ) {
-                Log.d(TAG, "Event received!")
+                val playSessions: MutableList<PlaySession> = mutableListOf()
+//                Log.d(TAG, "Event received!")
                 for (e in eventQueue) {
                     val playSession = e.apply(currentlyPlaying)
                     Log.d(TAG, playSession.toString())
+                    if (playSession != null) {
+                        playSessions.add(playSession)
+                    }
                 }
                 eventQueue.clear()
+
+                scope.launch {
+                    val httpClient = HttpUrlConnectionAuthClient()
+                    val baseUrl = settings.getServerAddress()
+//                    val res = httpClient.request("GET", "$baseUrl/api/v1/users/me", jsonBody = null, bearerToken = stockage.charger("auth_token", ""))
+                    for (p in playSessions) {
+                        val res = httpClient.request(
+                            "POST", "$baseUrl/api/v1/metrics/playsession",
+                            jsonBody = Json.encodeToString(p),
+                            bearerToken = stockage.charger("auth_token", "")
+                        )
+                        Log.d(TAG, res.toString())
+                    }
+                }
             }
         }
     }

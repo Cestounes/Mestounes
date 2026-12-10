@@ -24,6 +24,8 @@ import java.net.URL
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
+// TODO: Nuke this file
+
 data class AuthSession(
     val token: String = "",
     val username: String? = null,
@@ -128,7 +130,7 @@ private fun Reader.readBoundedText(maxChars: Int, throwOnExceed: Boolean): Strin
     return builder.toString()
 }
 
-private class HttpUrlConnectionAuthClient : AuthHttpClient {
+class HttpUrlConnectionAuthClient : AuthHttpClient {
     override suspend fun request(
         method: String,
         url: String,
@@ -222,7 +224,7 @@ internal fun checkDirectoryPath(rawStorageLocation: String): String {
 internal fun validateStorageLocation(rawStorageLocation: String): Result<String> =
     runCatching { checkDirectoryPath(rawStorageLocation) }
 internal fun validateServerAddress(rawServerAddress: String): Result<String> =
-    runCatching { normalizeApiV1BaseUrl(rawServerAddress) }
+    runCatching { normalizeApiV1BaseUrl(rawServerAddress) } // this method is bullshit, a validator should not fundamentally change the data
 
 private fun isBase64UrlChar(c: Char): Boolean =
     c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '-' || c == '_'
