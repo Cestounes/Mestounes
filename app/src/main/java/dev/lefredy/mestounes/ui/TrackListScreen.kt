@@ -1,5 +1,6 @@
 package dev.lefredy.mestounes.ui
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.lefredy.mestounes.core.FavoriteType
 import dev.lefredy.mestounes.core.Track
 import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.registry.LocalLibrary
@@ -54,6 +56,8 @@ import dev.lefredy.mestounes.registry.entity.TrackWithArtist
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import dev.lefredy.mestounes.utils.Listeners
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -70,6 +74,18 @@ fun TrackListScreen(
         library.getTracksAsync().collect { loadedTracks ->
             value = loadedTracks
         }
+    }
+
+    val favoriteTrackRefs by produceState(initialValue = emptySet<String>()) {
+        val library = LocalLibrary.require()
+        library.getFavoritesByTypeAsync(FavoriteType.TRACK)
+            .catch { e ->
+                Log.e("TrackListScreen", "Failed to load favorite tracks", e)
+                emit(emptyList())
+            }
+            .collect { favorites ->
+                value = favorites.map { it.favoriteRef }.toSet()
+            }
     }
 
     val mediaPlayer = remember { MediaPlayer.require() }
@@ -90,11 +106,23 @@ fun TrackListScreen(
     TrackListContent(
         tracks = tracks,
         currentTrack = mediaPlayer.currentTrack,
+        favoriteTrackRefs = favoriteTrackRefs,
         onTrackClick = { clickedTrack, orderedTracks, origin ->
             scope.launch {
                 val startIndex = orderedTracks.indexOf(clickedTrack).coerceAtLeast(0)
                 mediaPlayer.loadQueue(orderedTracks, startIndex, 0L, origin)
                 mediaPlayer.executePlay()
+            }
+        },
+        onToggleFavorite = { track ->
+            scope.launch {
+                try {
+                    track.toggleFavorite()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("TrackListScreen", "Failed to toggle favorite for ${track.title}", e)
+                }
             }
         },
         modifier = modifier,
@@ -123,7 +151,9 @@ fun sortOptionsToFingerprint(sort: TrackSortOption, dir: SortDirection): String 
 fun TrackListContent(
     tracks: List<Track>,
     currentTrack: Track? = null,
+    favoriteTrackRefs: Set<String> = emptySet(),
     onTrackClick: (clickedTrack: Track, orderedTracks: List<Track>, origin: String?) -> Unit = { _, _, _ -> },
+    onToggleFavorite: (Track) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var selectedSort by remember { mutableStateOf(TrackSortOption.Alphabetical) }
@@ -164,20 +194,22 @@ fun TrackListContent(
                 {
                     sections.forEach { section ->
                         if (section.header != null){
-                            item(key = "Header_${section.header}") { SectionHeader(section.header) }
+                            item(key = "Header_${section.header}", contentType = "header") { SectionHeader(section.header) }
                         }
-                        items(section.tracks, key = { it.path }) { track ->
+                        items(section.tracks, key = { it.path }, contentType = { "track" }) { track ->
                             val itemPlaying = track == currentTrack
                             TrackListItem(
                                 track = track,
                                 isPlaying = itemPlaying,
+                                isFavorite = track.favoriteRef in favoriteTrackRefs,
                                 onClick = {
                                     onTrackClick(
                                         track,
                                         orderedTracks,
                                         "TrackList@all:${sortOptionsToFingerprint(selectedSort, sortDirection)}"
                                     )
-                                }
+                                },
+                                onToggleFavorite = { onToggleFavorite(track) },
                             )
                         }
                     }

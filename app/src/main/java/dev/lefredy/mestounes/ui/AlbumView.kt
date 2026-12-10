@@ -49,6 +49,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Album
 import dev.lefredy.mestounes.core.Artist
+import dev.lefredy.mestounes.core.FavoriteType
 import dev.lefredy.mestounes.core.Track
 import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.registry.LocalLibrary
@@ -59,6 +60,7 @@ import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -79,6 +81,17 @@ fun AlbumView(
             }
     }
     val tracks by tracksFlow.collectAsState(initial = emptyList())
+    val isFavorite by remember(context, album.favoriteRef) {
+        LocalLibrary.require(context)
+            .isFavoriteAsync(album)
+            .catch { emit(false) }
+    }.collectAsState(initial = false)
+    val favoriteTrackRefs by remember(context) {
+        LocalLibrary.require(context)
+            .getFavoritesByTypeAsync(FavoriteType.TRACK)
+            .map { favorites -> favorites.map { it.favoriteRef }.toSet() }
+            .catch { emit(emptySet()) }
+    }.collectAsState(initial = emptySet())
     val origin = remember(album.name, album.albumArtist.name) {
         "Album@${album.albumArtist.name}:${album.name}"
     }
@@ -87,8 +100,21 @@ fun AlbumView(
         album = album,
         tracks = tracks,
         currentTrack = mediaPlayer.currentTrack,
+        isFavorite = isFavorite,
+        favoriteTrackRefs = favoriteTrackRefs,
         onBack = onBack,
         onArtistClick = onArtistClick,
+        onToggleFavorite = {
+            scope.launch {
+                try {
+                    album.toggleFavorite()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("AlbumView", "Failed to toggle favorite for album ${album.name}", e)
+                }
+            }
+        },
         onPlayAll = { orderedTracks ->
             if (orderedTracks.isNotEmpty()) {
                 scope.launch {
@@ -131,6 +157,17 @@ fun AlbumView(
                 }
             }
         },
+        onAddTrackToFavorites = { track ->
+            scope.launch {
+                try {
+                    track.toggleFavorite()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("AlbumView", "Failed to toggle favorite for track ${track.title}", e)
+                }
+            }
+        },
     )
 }
 
@@ -141,6 +178,7 @@ fun AlbumViewContent(
     tracks: List<Track>,
     currentTrack: Track? = null,
     isFavorite: Boolean = false,
+    favoriteTrackRefs: Set<String> = emptySet(),
     onBack: () -> Unit = {},
     onArtistClick: (Artist) -> Unit = {},
     onToggleFavorite: () -> Unit = {},
@@ -150,7 +188,6 @@ fun AlbumViewContent(
     onAddTrackToQueue: (Track) -> Unit = {},
     onAddTrackToFavorites: (Track) -> Unit = {},
 ) {
-    var localFavorite by remember(album, isFavorite) { mutableStateOf(isFavorite) }
     val discSections = remember(tracks) { groupAlbumTracksByDisc(tracks) }
     val orderedTracks = remember(discSections) { discSections.flatMap { it.tracks } }
     val trackCount = if (orderedTracks.isNotEmpty()) orderedTracks.size else (album.trackCount ?: 0)
@@ -190,12 +227,9 @@ fun AlbumViewContent(
                     album = album,
                     trackCount = trackCount,
                     discCount = discCount,
-                    isFavorite = localFavorite,
+                    isFavorite = isFavorite,
                     onArtistClick = { onArtistClick(album.albumArtist) },
-                    onToggleFavorite = {
-                        localFavorite = !localFavorite
-                        onToggleFavorite()
-                    },
+                    onToggleFavorite = onToggleFavorite,
                     onPlayAll = { onPlayAll(orderedTracks) },
                     onPlayRandomized = { onPlayRandomized(orderedTracks) },
                 )
@@ -225,6 +259,7 @@ fun AlbumViewContent(
                             track = track,
                             fallbackArtist = album.albumArtist.name,
                             isPlaying = track == currentTrack,
+                            isFavorite = track.favoriteRef in favoriteTrackRefs,
                             onClick = { onTrackClick(track, orderedTracks) },
                             onAddToQueue = { onAddTrackToQueue(track) },
                             onAddToFavorites = { onAddTrackToFavorites(track) },
@@ -420,6 +455,7 @@ private fun AlbumTrackRow(
     track: Track,
     fallbackArtist: String,
     isPlaying: Boolean,
+    isFavorite: Boolean,
     onClick: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToFavorites: () -> Unit,
@@ -476,6 +512,15 @@ private fun AlbumTrackRow(
             )
         }
 
+        if (isFavorite) {
+            Icons.Favorite(
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.primary,
+                description = "Favorited",
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+
         Box {
             IconButton(
                 onClick = { menuExpanded = true },
@@ -505,7 +550,7 @@ private fun AlbumTrackRow(
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Add to favorites") },
+                    text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },
                     onClick = {
                         menuExpanded = false
                         onAddToFavorites()

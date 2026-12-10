@@ -1,5 +1,6 @@
 package dev.lefredy.mestounes.ui
 
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.lefredy.mestounes.core.FavoriteType
 import dev.lefredy.mestounes.core.Genre
 import dev.lefredy.mestounes.core.Order
 import dev.lefredy.mestounes.core.Sort
@@ -48,6 +51,10 @@ import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.ui.component.SelectionBar
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 enum class GenreSortOrder(val label: String) {
     ASCENDING("A → Z"),
@@ -63,8 +70,20 @@ fun orderLabel(order: Order) = when (order) {
 fun GenreListView(
     onGenreClick: (Genre) -> Unit = {},
 ) {
+    val scope = rememberCoroutineScope()
     GenreListContent(
         onGenreClick = onGenreClick,
+        onAddGenreToFavorites = { genre ->
+            scope.launch {
+                try {
+                    genre.toggleFavorite()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("GenreListView", "Failed to toggle favorite for genre ${genre.name}", e)
+                }
+            }
+        },
     )
 }
 
@@ -84,6 +103,16 @@ fun GenreListContent(
         LocalLibrary.require(context).getGenresAsync(Sort.NAME, sortOrder)
     }
     val genres by genresFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val favoriteGenreRefsFlow = remember(context) {
+        LocalLibrary.require(context)
+            .getFavoritesByTypeAsync(FavoriteType.GENRE)
+            .map { favorites -> favorites.map { it.favoriteRef }.toSet() }
+            .catch { e ->
+                Log.e("GenreListView", "Failed to load favorite genres", e)
+                emit(emptySet())
+            }
+    }
+    val favoriteGenreRefs by favoriteGenreRefsFlow.collectAsStateWithLifecycle(initialValue = emptySet())
 
     BackHandler(enabled = isSelectionMode) {
         selectedGenres = emptySet()
@@ -139,6 +168,7 @@ fun GenreListContent(
                 items(genres, key = { it.name }) { genre ->
                     GenreListItem(
                         genre = genre,
+                        isFavorite = genre.favoriteRef in favoriteGenreRefs,
                         isSelected = genre in selectedGenres,
                         isSelectionMode = isSelectionMode,
                         onClick = {
@@ -205,6 +235,7 @@ private fun GenreListEmptyState() {
 @Composable
 fun GenreListItem(
     genre: Genre,
+    isFavorite: Boolean = false,
     isSelected: Boolean,
     isSelectionMode: Boolean,
     onClick: () -> Unit,
@@ -292,6 +323,15 @@ fun GenreListItem(
             }
         }
 
+        if (isFavorite && !isSelectionMode) {
+            Icons.Favorite(
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.primary,
+                description = "Favorited",
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+
         if (!isSelectionMode) {
             Box {
                 IconButton(
@@ -315,7 +355,7 @@ fun GenreListItem(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Add to favorites") },
+                        text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },
                         onClick = {
                             menuExpanded = false
                             onAddToFavorites()

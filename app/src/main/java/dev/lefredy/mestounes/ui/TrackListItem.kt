@@ -38,7 +38,9 @@ import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 fun TrackListItem(
     track: Track,
     isPlaying: Boolean = false,
+    isFavorite: Boolean = false,
     onClick: () -> Unit,
+    onToggleFavorite: () -> Unit = {},
     onAddToQueue: () -> Unit = {},
     onShowDetails: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -97,30 +99,55 @@ fun TrackListItem(
             )
         }
 
+        if (isFavorite) {
+            Icons.Favorite(
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.primary,
+                description = "Favorited",
+            )
+            Spacer(Modifier.width(4.dp))
+        }
+
         Box(
             Modifier
                 .size(48.dp),
             contentAlignment = Alignment.Center
         ) {
             IconButton(onClick = { menuExpanded = true }) { Icons.MoreVert() }
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Add to queue") },
-                    onClick = {
-                        menuExpanded = false
-                        onAddToQueue()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Details") },
-                    onClick = {
-                        menuExpanded = false
-                        onShowDetails()
-                    }
-                )
+            if (menuExpanded) {
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },
+                        leadingIcon = {
+                            Icons.Favorite(
+                                modifier = Modifier.size(18.dp),
+                                tint = if (isFavorite) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onToggleFavorite()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to queue") },
+                        onClick = {
+                            menuExpanded = false
+                            onAddToQueue()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Details") },
+                        onClick = {
+                            menuExpanded = false
+                            onShowDetails()
+                        }
+                    )
+                }
             }
         }
 

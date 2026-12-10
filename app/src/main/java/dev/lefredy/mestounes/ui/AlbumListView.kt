@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Album
 import dev.lefredy.mestounes.core.Artist
+import dev.lefredy.mestounes.core.FavoriteType
 import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.storage.SettingsPreferences
@@ -65,6 +66,7 @@ import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -88,9 +90,20 @@ fun AlbumListView(
             }
     }
     val albums by albumsFlow.collectAsState(initial = emptyList())
+    val favoriteAlbumRefsFlow = remember(context) {
+        LocalLibrary.require(context)
+            .getFavoritesByTypeAsync(FavoriteType.ALBUM)
+            .map { favorites -> favorites.map { it.favoriteRef }.toSet() }
+            .catch { e ->
+                Log.e("AlbumListView", "Failed to load favorite albums", e)
+                emit(emptySet())
+            }
+    }
+    val favoriteAlbumRefs by favoriteAlbumRefsFlow.collectAsState(initial = emptySet())
 
     AlbumListContent(
         albums = albums,
+        favoriteAlbumRefs = favoriteAlbumRefs,
         initialViewMode = savedViewMode,
         initialSortOption = savedSortOption,
         initialSortDirection = savedSortDirection,
@@ -119,12 +132,24 @@ fun AlbumListView(
                 }
             }
         },
+        onAddAlbumToFavorites = { album ->
+            scope.launch {
+                try {
+                    album.toggleFavorite()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("AlbumListView", "Failed to toggle favorite for album ${album.name}", e)
+                }
+            }
+        },
     )
 }
 
 @Composable
 fun AlbumListContent(
     albums: List<Album>,
+    favoriteAlbumRefs: Set<String> = emptySet(),
     initialViewMode: AlbumViewMode = AlbumViewMode.BIG_GRID,
     initialSortOption: AlbumSortOption = AlbumSortOption.NAME,
     initialSortDirection: SortDirection = SortDirection.Ascending,
@@ -216,6 +241,7 @@ fun AlbumListContent(
             when (viewMode) {
                 AlbumViewMode.CLASSIC_LIST -> AlbumClassicList(
                     albums = sortedAlbums,
+                    favoriteAlbumRefs = favoriteAlbumRefs,
                     selectedKeys = selectedKeys,
                     isSelectionMode = isSelectionMode,
                     onAlbumClick = { album ->
@@ -344,6 +370,7 @@ private fun AlbumListControlsHeader(
 @Composable
 private fun AlbumClassicList(
     albums: List<Album>,
+    favoriteAlbumRefs: Set<String>,
     selectedKeys: Set<String>,
     isSelectionMode: Boolean,
     onAlbumClick: (Album) -> Unit,
@@ -360,6 +387,7 @@ private fun AlbumClassicList(
         items(albums, key = ::albumKey) { album ->
             AlbumClassicRowItem(
                 album = album,
+                isFavorite = album.favoriteRef in favoriteAlbumRefs,
                 isSelected = albumKey(album) in selectedKeys,
                 isSelectionMode = isSelectionMode,
                 onClick = { onAlbumClick(album) },
@@ -375,6 +403,7 @@ private fun AlbumClassicList(
 @Composable
 private fun AlbumClassicRowItem(
     album: Album,
+    isFavorite: Boolean,
     isSelected: Boolean,
     isSelectionMode: Boolean,
     onClick: () -> Unit,
@@ -435,6 +464,15 @@ private fun AlbumClassicRowItem(
             }
         }
 
+        if (isFavorite && !isSelectionMode) {
+            Icons.Favorite(
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.primary,
+                description = "Favorited",
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+
         if (!isSelectionMode) {
             Box {
                 IconButton(
@@ -458,7 +496,7 @@ private fun AlbumClassicRowItem(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Add to favorites") },
+                        text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },
                         onClick = {
                             menuExpanded = false
                             onAddToFavorites()

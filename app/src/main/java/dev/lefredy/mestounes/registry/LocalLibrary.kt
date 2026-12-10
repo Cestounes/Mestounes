@@ -199,7 +199,7 @@ class LocalLibrary private constructor(
             FavoriteType.ARTIST -> Artist(entity.ref)
             FavoriteType.GENRE -> Genre(entity.ref)
             FavoriteType.PLAYLIST -> entity.ref.toLongOrNull()?.let { id ->
-                libraryDatabase.playlistDao().get(id)?.let(::Playlist)
+                libraryDatabase.playlistDao().getExisting(id)?.let(::Playlist)
             }
             null -> null
         }
