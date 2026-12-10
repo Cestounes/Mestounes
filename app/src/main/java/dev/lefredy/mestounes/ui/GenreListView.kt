@@ -69,6 +69,7 @@ fun orderLabel(order: Order) = when (order) {
 @Composable
 fun GenreListView(
     onGenreClick: (Genre) -> Unit = {},
+    searchQuery: String = ""
 ) {
     val scope = rememberCoroutineScope()
     GenreListContent(
@@ -84,6 +85,7 @@ fun GenreListView(
                 }
             }
         },
+        searchQuery = searchQuery
     )
 }
 
@@ -93,14 +95,15 @@ fun GenreListContent(
     onGenreClick: (Genre) -> Unit = {},
     onPlayGenre: (Genre) -> Unit = {},
     onAddGenreToFavorites: (Genre) -> Unit = {},
+    searchQuery: String = ""
 ) {
     val context = LocalContext.current
     var sortOrder by remember { mutableStateOf(Order.ASC) }
     var selectedGenres by remember { mutableStateOf(initialSelected) }
     val isSelectionMode = selectedGenres.isNotEmpty()
 
-    val genresFlow = remember(context, sortOrder) {
-        LocalLibrary.require(context).getGenresAsync(Sort.NAME, sortOrder)
+    val genresFlow = remember(context, sortOrder, searchQuery) {
+        LocalLibrary.require(context).getGenresAsync(Sort.NAME, sortOrder, searchQuery)
     }
     val genres by genresFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val favoriteGenreRefsFlow = remember(context) {

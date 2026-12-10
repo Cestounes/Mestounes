@@ -14,10 +14,10 @@ interface TrackDao {
     @Delete
     suspend fun delete(trackEntity: TrackEntity)
 
-    @Transaction @Query("SELECT * FROM tracks")
-    suspend fun getAll(): List<TrackWithArtist>
-    @Transaction @Query("SELECT * FROM tracks")
-    fun getAllAsync(): Flow<List<TrackWithArtist>>
+    @Transaction @Query("SELECT * FROM tracks WHERE LOWER(title) LIKE LOWER( '%' || :search || '%') ")
+    suspend fun getAll(search: String = ""): List<TrackWithArtist>
+    @Transaction @Query("SELECT * FROM tracks WHERE LOWER(title) LIKE LOWER( '%' || :search || '%') ")
+    fun getAllAsync(search: String = ""): Flow<List<TrackWithArtist>>
 
     @Transaction @Query("SELECT * FROM tracks WHERE path = :path")
     suspend fun get(path: String): TrackWithArtist?
@@ -59,24 +59,24 @@ interface TrackDao {
     @Transaction @Query("SELECT t.* FROM tracks t WHERE EXISTS (SELECT 1 FROM artists a WHERE a.trackPath = t.path and a.name = :artist) ORDER BY t.album, t.discNumber, t.trackNumber")
     fun getByArtistAsync(artist: String): Flow<List<TrackWithArtist>>
 
-    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC): Flow<List<TrackWithArtist>> {
+    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC, search: String = ""): Flow<List<TrackWithArtist>> {
         return if (order == Order.ASC) when (sort) {
-            Sort.NAME -> getAllAsyncSortedNameAsc()
-            Sort.DATE -> getAllAsyncSortedDateAsc()
-            else -> getAllAsyncSortedNameAsc()
+            Sort.NAME -> getAllAsyncSortedNameAsc(search)
+            Sort.DATE -> getAllAsyncSortedDateAsc(search)
+            else -> getAllAsyncSortedNameAsc(search)
         } else when (sort) {
-            Sort.NAME -> getAllAsyncSortedNameDesc()
-            Sort.DATE -> getAllAsyncSortedDateDesc()
-            else -> getAllAsyncSortedNameDesc()
+            Sort.NAME -> getAllAsyncSortedNameDesc(search)
+            Sort.DATE -> getAllAsyncSortedDateDesc(search)
+            else -> getAllAsyncSortedNameDesc(search)
         }
     }
 
-    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE ASC")
-    fun getAllAsyncSortedNameAsc(): Flow<List<TrackWithArtist>>
-    @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE DESC")
-    fun getAllAsyncSortedNameDesc(): Flow<List<TrackWithArtist>>
-    @Query("SELECT * FROM tracks ORDER BY date ASC, title COLLATE NOCASE")
-    fun getAllAsyncSortedDateAsc(): Flow<List<TrackWithArtist>>
-    @Query("SELECT * FROM tracks ORDER BY date DESC, title COLLATE NOCASE")
-    fun getAllAsyncSortedDateDesc(): Flow<List<TrackWithArtist>>
+    @Query("SELECT * FROM tracks WHERE LOWER(title) LIKE LOWER( '%' || :search || '%') ORDER BY title COLLATE NOCASE ASC")
+    fun getAllAsyncSortedNameAsc(search: String = ""): Flow<List<TrackWithArtist>>
+    @Query("SELECT * FROM tracks WHERE LOWER(title) LIKE LOWER( '%' || :search || '%') ORDER BY title COLLATE NOCASE DESC")
+    fun getAllAsyncSortedNameDesc(search: String = ""): Flow<List<TrackWithArtist>>
+    @Query("SELECT * FROM tracks WHERE LOWER(title) LIKE LOWER( '%' || :search || '%') ORDER BY date ASC, title COLLATE NOCASE")
+    fun getAllAsyncSortedDateAsc(search: String = ""): Flow<List<TrackWithArtist>>
+    @Query("SELECT * FROM tracks WHERE LOWER(title) LIKE LOWER( '%' || :search || '%') ORDER BY date DESC, title COLLATE NOCASE")
+    fun getAllAsyncSortedDateDesc(search: String = ""): Flow<List<TrackWithArtist>>
 }

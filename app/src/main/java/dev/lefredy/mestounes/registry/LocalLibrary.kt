@@ -72,9 +72,9 @@ class LocalLibrary private constructor(
         libraryDatabase.artistDao().deleteFromTrack(track.path)
     }
 
-    suspend fun getTracks() = libraryDatabase.trackDao().getAll().map(::Track)
-    fun getTracksAsync() = libraryDatabase.trackDao().getAllAsync().map(::TrackAsync)
-    fun getTracksAsync(sort: Sort, order: Order) = libraryDatabase.trackDao().getAllAsyncSorted(sort, order).map(::TrackAsync)
+    suspend fun getTracks(search: String = "") = libraryDatabase.trackDao().getAll(search).map(::Track)
+    fun getTracksAsync(search: String = "") = libraryDatabase.trackDao().getAllAsync(search).map(::TrackAsync)
+    fun getTracksAsync(sort: Sort, order: Order, search: String = "") = libraryDatabase.trackDao().getAllAsyncSorted(sort, order, search).map(::TrackAsync)
 
     suspend fun getTrack(path: String) = libraryDatabase.trackDao().get(path)?.let(::Track)
     fun getTrackAsync(path: String) = libraryDatabase.trackDao().getAsync(path).map{it?.let(::Track)}
@@ -91,32 +91,32 @@ class LocalLibrary private constructor(
     suspend fun getAlbumsByAlbumArtist(albumArtist: Artist) = libraryDatabase.albumDao().getByAlbumArtist(albumArtist.name).map(::Album)
     fun getAlbumsByAlbumArtistAsync(albumArtist: Artist) = libraryDatabase.albumDao().getByAlbumArtistAsync(albumArtist.name).map(::AlbumAsync)
 
-    suspend fun getAlbums() = libraryDatabase.albumDao().getAll().map(::Album)
-    fun getAlbumsAsync() = libraryDatabase.albumDao().getAllAsync().map(::AlbumAsync)
-    fun getAlbumsAsync(sort: Sort, order: Order) = libraryDatabase.albumDao().getAllAsyncSorted(sort, order).map(::AlbumAsync)
+    suspend fun getAlbums(search: String = "") = libraryDatabase.albumDao().getAll(search).map(::Album)
+    fun getAlbumsAsync(search: String = "") = libraryDatabase.albumDao().getAllAsync(search).map(::AlbumAsync)
+    fun getAlbumsAsync(sort: Sort, order: Order, search: String = "") = libraryDatabase.albumDao().getAllAsyncSorted(sort, order, search).map(::AlbumAsync)
 
     suspend fun getAlbum(name: String, albumArtist: Artist) = Album(libraryDatabase.albumDao().get(name, albumArtist.name))
     fun getAlbumAsync(name: String, albumArtist: Artist) = libraryDatabase.albumDao().getAsync(name, albumArtist.name).map(::Album)
 
-    suspend fun getArtists() = libraryDatabase.artistDao().getAll().map(::Artist)
-    fun getArtistsAsync() = libraryDatabase.artistDao().getAllAsync().map(::ArtistAsync)
-    fun getArtistsAsync(sort: Sort, order: Order) = libraryDatabase.artistDao().getAllAsyncSorted(sort, order).map(::ArtistAsync)
+    suspend fun getArtists(search: String = "") = libraryDatabase.artistDao().getAll(search).map(::Artist)
+    fun getArtistsAsync(search: String = "") = libraryDatabase.artistDao().getAllAsync(search).map(::ArtistAsync)
+    fun getArtistsAsync(sort: Sort, order: Order, search: String = "") = libraryDatabase.artistDao().getAllAsyncSorted(sort, order, search).map(::ArtistAsync)
 
     suspend fun getArtistsFromTrack(track: Track) = libraryDatabase.artistDao().getFromTrack(track.path).map(::Artist)
     fun getArtistsFromTrackAsync(track: Track) = libraryDatabase.artistDao().getFromTrackAsync(track.path).map(::ArtistAsync)
 
-    suspend fun getAlbumArtists() = libraryDatabase.albumDao().getArtists().map(::Artist)
-    fun getAlbumArtistsAsync() = libraryDatabase.albumDao().getArtistsAsync().map(::ArtistAsync)
+    suspend fun getAlbumArtists(search: String = "") = libraryDatabase.albumDao().getArtists(search).map(::Artist)
+    fun getAlbumArtistsAsync(search: String = "") = libraryDatabase.albumDao().getArtistsAsync(search).map(::ArtistAsync)
 
-    suspend fun getEveryArtists() = libraryDatabase.artistDao().getAll().union(libraryDatabase.albumDao().getArtists()).map(::Artist)
-    fun getEveryArtistsAsync() = combine(libraryDatabase.artistDao().getAllAsync(), libraryDatabase.albumDao().getArtistsAsync()){a,b->a.union(b)}.map(::ArtistAsync)
+    suspend fun getEveryArtists(search: String = "") = libraryDatabase.artistDao().getAll(search).union(libraryDatabase.albumDao().getArtists(search)).map(::Artist)
+    fun getEveryArtistsAsync(search: String = "") = combine(libraryDatabase.artistDao().getAllAsync(search), libraryDatabase.albumDao().getArtistsAsync(search)){a,b->a.union(b)}.map(::ArtistAsync)
 
     suspend fun getTracksByArtist(artist: Artist) = libraryDatabase.trackDao().getByArtist(artist.name).map(::Track)
     fun getTracksByArtistAsync(artist: Artist) = libraryDatabase.trackDao().getByArtistAsync(artist.name).map(::TrackAsync)
 
-    suspend fun getGenres() = libraryDatabase.genreDao().getAll().map(::Genre)
-    fun getGenresAsync() = libraryDatabase.genreDao().getAllAsync().map(::GenreAsync)
-    fun getGenresAsync(sort: Sort, order: Order) = libraryDatabase.genreDao().getAllAsyncSorted(sort, order).map(::GenreAsync)
+    suspend fun getGenres(search: String = "") = libraryDatabase.genreDao().getAll(search).map(::Genre)
+    fun getGenresAsync(search: String = "") = libraryDatabase.genreDao().getAllAsync(search).map(::GenreAsync)
+    fun getGenresAsync(sort: Sort, order: Order, search: String = "") = libraryDatabase.genreDao().getAllAsyncSorted(sort, order, search).map(::GenreAsync)
 
     suspend fun getTrackGenres(track: Track) = libraryDatabase.genreDao().getFromTrack(track.path).map(::Genre).toSet()
     fun getTrackGenresAsync(track: Track) = libraryDatabase.genreDao().getFromTrackAsync(track.path).map(::GenreAsync).map{it.toSet()}
@@ -124,9 +124,9 @@ class LocalLibrary private constructor(
     suspend fun getTracksByGenre(genre: Genre) = libraryDatabase.trackDao().getByGenre(genre.name).map(::Track)
     fun getTracksByGenreAsync(genre: Genre) = libraryDatabase.trackDao().getByGenreAsync(genre.name).map(::TrackAsync)
 
-    suspend fun getDirectories() = libraryDatabase.directoryDao().getAll().map(::Directory)
-    fun getDirectoriesAsync() = libraryDatabase.directoryDao().getAllAsync().map(::DirectoryAsync)
-    fun getDirectoriesAsync(sort: Sort, order: Order) = libraryDatabase.directoryDao().getAllAsyncSorted(sort, order).map(::DirectoryAsync)
+    suspend fun getDirectories(search: String = "") = libraryDatabase.directoryDao().getAll(search).map(::Directory)
+    fun getDirectoriesAsync(search: String = "") = libraryDatabase.directoryDao().getAllAsync(search).map(::DirectoryAsync)
+    fun getDirectoriesAsync(sort: Sort, order: Order, search: String = "") = libraryDatabase.directoryDao().getAllAsyncSorted(sort, order, search).map(::DirectoryAsync)
     suspend fun getTracksByDirectory(directory: Directory) = libraryDatabase.trackDao().getByDirectory(directory.directory).map(::Track)
     fun getTracksByDirectoryAsync(directory: Directory) = libraryDatabase.trackDao().getByDirectoryAsync(directory.directory).map(::TrackAsync)
 
@@ -140,7 +140,7 @@ class LocalLibrary private constructor(
         libraryDatabase.playlistDao().updatePlaylist(playlist.toPlaylistEntity())
     }
 
-    suspend fun getPlaylists() = libraryDatabase.playlistDao().getAll().map(::Playlist)
+    suspend fun getPlaylists(search: String = "") = libraryDatabase.playlistDao().getAll(search).map(::Playlist)
 
     suspend fun getPlaylistsWithDeleted() = libraryDatabase.playlistDao().getAllAndDeleted().map(::Playlist)
 
