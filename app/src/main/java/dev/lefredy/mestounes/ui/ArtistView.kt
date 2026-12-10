@@ -178,6 +178,54 @@ fun ArtistView(
                 }
             }
         },
+        onPlayNext = { orderedTracks ->
+            if (orderedTracks.isNotEmpty()) {
+                scope.launch {
+                    try {
+                        mediaPlayer.playNext(orderedTracks)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("ArtistView", "Failed to play next artist ${artist.name}", e)
+                    }
+                }
+            }
+        },
+        onAddArtistToQueue = { orderedTracks ->
+            if (orderedTracks.isNotEmpty()) {
+                scope.launch {
+                    try {
+                        mediaPlayer.addToQueue(orderedTracks)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("ArtistView", "Failed to add artist ${artist.name} to queue", e)
+                    }
+                }
+            }
+        },
+        onPlayTrackNext = { track ->
+            scope.launch {
+                try {
+                    mediaPlayer.playNext(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("ArtistView", "Failed to play next track ${track.title}", e)
+                }
+            }
+        },
+        onAddTrackToQueue = { track ->
+            scope.launch {
+                try {
+                    mediaPlayer.addToQueue(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("ArtistView", "Failed to add track ${track.title} to queue", e)
+                }
+            }
+        },
         onToggleTrackFavorite = { track ->
             scope.launch {
                 try {
@@ -206,7 +254,10 @@ fun ArtistViewContent(
     onToggleFavorite: () -> Unit = {},
     onPlayAll: (List<Track>) -> Unit = {},
     onPlayRandomized: (List<Track>) -> Unit = {},
+    onPlayNext: (List<Track>) -> Unit = {},
+    onAddArtistToQueue: (List<Track>) -> Unit = {},
     onTrackClick: (Track, List<Track>) -> Unit = { _, _ -> },
+    onPlayTrackNext: (Track) -> Unit = {},
     onAddTrackToQueue: (Track) -> Unit = {},
     onToggleTrackFavorite: (Track) -> Unit = {},
 ) {
@@ -286,6 +337,8 @@ fun ArtistViewContent(
                     onToggleFavorite = onToggleFavorite,
                     onPlayAll = { onPlayAll(orderedTracks) },
                     onPlayRandomized = { onPlayRandomized(orderedTracks) },
+                    onPlayNext = { onPlayNext(orderedTracks) },
+                    onAddToQueue = { onAddArtistToQueue(orderedTracks) },
                 )
             }
 
@@ -367,6 +420,7 @@ fun ArtistViewContent(
                                 },
                                 onLongClick = { toggleSelect(track) },
                                 onSelect = { toggleSelect(track) },
+                                onPlayNext = { onPlayTrackNext(track) },
                                 onAddToQueue = { onAddTrackToQueue(track) },
                                 onToggleFavorite = { onToggleTrackFavorite(track) },
                             )
@@ -389,6 +443,8 @@ private fun ArtistStaticHeader(
     onToggleFavorite: () -> Unit,
     onPlayAll: () -> Unit,
     onPlayRandomized: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -481,6 +537,22 @@ private fun ArtistStaticHeader(
                             onClick = {
                                 menuExpanded = false
                                 onPlayRandomized()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Play next") },
+                            enabled = trackCount > 0,
+                            onClick = {
+                                menuExpanded = false
+                                onPlayNext()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Add to queue") },
+                            enabled = trackCount > 0,
+                            onClick = {
+                                menuExpanded = false
+                                onAddToQueue()
                             },
                         )
                         DropdownMenuItem(
@@ -668,6 +740,7 @@ private fun ArtistTrackRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onSelect: () -> Unit,
+    onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
@@ -773,6 +846,13 @@ private fun ArtistTrackRow(
                             onClick = {
                                 menuExpanded = false
                                 onClick()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Play next") },
+                            onClick = {
+                                menuExpanded = false
+                                onPlayNext()
                             },
                         )
                         DropdownMenuItem(
