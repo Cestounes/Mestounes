@@ -45,6 +45,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Album
 import dev.lefredy.mestounes.core.Artist
+import dev.lefredy.mestounes.core.Directory
 import dev.lefredy.mestounes.core.Favoritable
 import dev.lefredy.mestounes.core.FavoriteType
 import dev.lefredy.mestounes.core.Genre
@@ -71,6 +72,7 @@ enum class FavoriteFilter(
     ARTISTS("Artists", FavoriteType.ARTIST),
     GENRES("Genres", FavoriteType.GENRE),
     PLAYLISTS("Playlists", FavoriteType.PLAYLIST),
+    DIRECTORIES("Folders", FavoriteType.DIRECTORY),
 }
 
 @Composable
@@ -78,6 +80,7 @@ fun FavoritesView(
     onAlbumClick: (Album) -> Unit = {},
     onGenreClick: (Genre) -> Unit = {},
     onPlaylistClick: (Playlist) -> Unit = {},
+    onDirectoryClick: (Directory) -> Unit = {},
     onArtistClick: ((Artist) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -132,11 +135,43 @@ fun FavoritesView(
                             mediaPlayer.executePlay()
                         }
                     }
+                    is Directory -> {
+                        val tracks = sortDirectoryTracks(item.getTracks())
+                        if (tracks.isNotEmpty()) {
+                            mediaPlayer.loadQueue(tracks, at = 0, ms = 0L, origin = "Directory@${item.directory}")
+                            mediaPlayer.executePlay()
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("FavoritesView", "Failed to play favorite item ${item.favoriteRef}", e)
+            }
+        }
+    }
+
+    suspend fun resolveItemTracks(item: Favoritable): List<Track> = when (item) {
+        is Track -> listOf(item)
+        is Album -> groupAlbumTracksByDisc(item.getTracks()).flatMap { it.tracks }
+        is Artist -> groupArtistTracks(item.getTracks()).flatMap { it.tracks }
+        is Genre -> item.getTracks().sortedBy { it.title.lowercase() }
+        is Playlist -> LocalLibrary.require(context).getPlaylistTracks(item)
+        is Directory -> sortDirectoryTracks(item.getTracks())
+        else -> emptyList()
+    }
+
+    fun queueItem(item: Favoritable, playNext: Boolean) {
+        scope.launch {
+            try {
+                val tracks = resolveItemTracks(item)
+                if (tracks.isNotEmpty()) {
+                    if (playNext) mediaPlayer.playNext(tracks) else mediaPlayer.addToQueue(tracks)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("FavoritesView", "Failed to queue favorite item ${item.favoriteRef}", e)
             }
         }
     }
@@ -150,10 +185,13 @@ fun FavoritesView(
                 is Album -> onAlbumClick(item)
                 is Genre -> onGenreClick(item)
                 is Playlist -> onPlaylistClick(item)
+                is Directory -> onDirectoryClick(item)
                 is Artist -> onArtistClick?.invoke(item) ?: playItem(item, favoriteTracks)
             }
         },
         onPlayItem = { item, favoriteTracks -> playItem(item, favoriteTracks) },
+        onPlayNextItem = { item -> queueItem(item, playNext = true) },
+        onAddToQueueItem = { item -> queueItem(item, playNext = false) },
         onRemoveFavorite = { item ->
             scope.launch {
                 try {
@@ -174,6 +212,8 @@ fun FavoritesContent(
     currentTrack: Track? = null,
     onItemClick: (Favoritable, List<Track>) -> Unit = { _, _ -> },
     onPlayItem: (Favoritable, List<Track>) -> Unit = { _, _ -> },
+    onPlayNextItem: (Favoritable) -> Unit = {},
+    onAddToQueueItem: (Favoritable) -> Unit = {},
     onRemoveFavorite: (Favoritable) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -227,6 +267,8 @@ fun FavoritesContent(
                             isFavorite = true,
                             onClick = { onItemClick(item, favoriteTracks) },
                             onToggleFavorite = { onRemoveFavorite(item) },
+                            onPlayNext = { onPlayNextItem(item) },
+                            onAddToQueue = { onAddToQueueItem(item) },
                         )
                         is Album -> FavoriteCollectionRow(
                             title = item.name,
@@ -239,6 +281,8 @@ fun FavoritesContent(
                             },
                             onClick = { onItemClick(item, favoriteTracks) },
                             onPlay = { onPlayItem(item, favoriteTracks) },
+                            onPlayNext = { onPlayNextItem(item) },
+                            onAddToQueue = { onAddToQueueItem(item) },
                             onRemoveFavorite = { onRemoveFavorite(item) },
                         )
                         is Artist -> FavoriteCollectionRow(
@@ -252,6 +296,8 @@ fun FavoritesContent(
                             },
                             onClick = { onItemClick(item, favoriteTracks) },
                             onPlay = { onPlayItem(item, favoriteTracks) },
+                            onPlayNext = { onPlayNextItem(item) },
+                            onAddToQueue = { onAddToQueueItem(item) },
                             onRemoveFavorite = { onRemoveFavorite(item) },
                         )
                         is Genre -> FavoriteCollectionRow(
@@ -265,6 +311,8 @@ fun FavoritesContent(
                             },
                             onClick = { onItemClick(item, favoriteTracks) },
                             onPlay = { onPlayItem(item, favoriteTracks) },
+                            onPlayNext = { onPlayNextItem(item) },
+                            onAddToQueue = { onAddToQueueItem(item) },
                             onRemoveFavorite = { onRemoveFavorite(item) },
                         )
                         is Playlist -> FavoriteCollectionRow(
@@ -278,6 +326,24 @@ fun FavoritesContent(
                             },
                             onClick = { onItemClick(item, favoriteTracks) },
                             onPlay = { onPlayItem(item, favoriteTracks) },
+                            onPlayNext = { onPlayNextItem(item) },
+                            onAddToQueue = { onAddToQueueItem(item) },
+                            onRemoveFavorite = { onRemoveFavorite(item) },
+                        )
+                        is Directory -> FavoriteCollectionRow(
+                            title = formatDirectoryDisplayPath(item.directory),
+                            subtitle = "Folder",
+                            icon = {
+                                Icons.Folder(
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            },
+                            titleOverflow = TextOverflow.StartEllipsis,
+                            onClick = { onItemClick(item, favoriteTracks) },
+                            onPlay = { onPlayItem(item, favoriteTracks) },
+                            onPlayNext = { onPlayNextItem(item) },
+                            onAddToQueue = { onAddToQueueItem(item) },
                             onRemoveFavorite = { onRemoveFavorite(item) },
                         )
                     }
@@ -294,7 +360,10 @@ private fun FavoriteCollectionRow(
     icon: @Composable () -> Unit,
     onClick: () -> Unit,
     onPlay: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
     onRemoveFavorite: () -> Unit,
+    titleOverflow: TextOverflow = TextOverflow.Ellipsis,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -324,7 +393,7 @@ private fun FavoriteCollectionRow(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                overflow = titleOverflow,
             )
             Text(
                 text = subtitle,
@@ -359,6 +428,20 @@ private fun FavoriteCollectionRow(
                         onClick = {
                             menuExpanded = false
                             onPlay()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Play next") },
+                        onClick = {
+                            menuExpanded = false
+                            onPlayNext()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to queue") },
+                        onClick = {
+                            menuExpanded = false
+                            onAddToQueue()
                         },
                     )
                     DropdownMenuItem(

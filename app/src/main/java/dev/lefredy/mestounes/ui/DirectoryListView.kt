@@ -34,6 +34,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,11 +45,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Directory
+import dev.lefredy.mestounes.modules.MediaPlayer
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.ui.component.SelectionBar
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 
 enum class DirectorySortOrder(val label: String) {
     ASCENDING("A → Z"),
@@ -74,6 +78,8 @@ fun DirectoryListView(
     onDirectoryClick: (Directory) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val mediaPlayer = remember { MediaPlayer.require() }
     val directoriesFlow = remember(context) {
         LocalLibrary.require(context)
             .getDirectoriesAsync()
@@ -87,6 +93,39 @@ fun DirectoryListView(
     DirectoryListContent(
         directories = directories,
         onDirectoryClick = onDirectoryClick,
+        onPlayDirectory = { directory ->
+            scope.launch {
+                try {
+                    val tracks = sortDirectoryTracks(
+                        LocalLibrary.require(context).getTracksByDirectory(directory)
+                    )
+                    if (tracks.isNotEmpty()) {
+                        mediaPlayer.loadQueue(
+                            tracklist = tracks,
+                            at = 0,
+                            ms = 0L,
+                            origin = "Directory@${directory.directory}",
+                        )
+                        mediaPlayer.executePlay()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("DirectoryListView", "Failed to play directory ${directory.directory}", e)
+                }
+            }
+        },
+        onAddDirectoryToFavorites = { directory ->
+            scope.launch {
+                try {
+                    directory.toggleFavorite()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("DirectoryListView", "Failed to toggle favorite for directory ${directory.directory}", e)
+                }
+            }
+        },
     )
 }
 

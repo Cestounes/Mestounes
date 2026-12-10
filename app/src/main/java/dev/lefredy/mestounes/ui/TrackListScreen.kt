@@ -125,6 +125,28 @@ fun TrackListScreen(
                 }
             }
         },
+        onPlayNext = { track ->
+            scope.launch {
+                try {
+                    mediaPlayer.playNext(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("TrackListScreen", "Failed to play next ${track.title}", e)
+                }
+            }
+        },
+        onAddToQueue = { track ->
+            scope.launch {
+                try {
+                    mediaPlayer.addToQueue(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("TrackListScreen", "Failed to add ${track.title} to queue", e)
+                }
+            }
+        },
         modifier = modifier,
     )
 
@@ -154,6 +176,8 @@ fun TrackListContent(
     favoriteTrackRefs: Set<String> = emptySet(),
     onTrackClick: (clickedTrack: Track, orderedTracks: List<Track>, origin: String?) -> Unit = { _, _, _ -> },
     onToggleFavorite: (Track) -> Unit = {},
+    onPlayNext: (Track) -> Unit = {},
+    onAddToQueue: (Track) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var selectedSort by remember { mutableStateOf(TrackSortOption.Alphabetical) }
@@ -210,6 +234,8 @@ fun TrackListContent(
                                     )
                                 },
                                 onToggleFavorite = { onToggleFavorite(track) },
+                                onPlayNext = { onPlayNext(track) },
+                                onAddToQueue = { onAddToQueue(track) },
                             )
                         }
                     }

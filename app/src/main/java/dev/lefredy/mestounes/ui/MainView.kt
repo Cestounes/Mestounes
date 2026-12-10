@@ -76,7 +76,7 @@ data class TrackDetailRoute(val path: String) {
 }
 
 @Serializable
-data class DirectoryRoute(val directory: String) {
+data class DirectoryRoute(val directory: String = "") {
     constructor(directory: Directory) : this(directory.directory)
     fun toDirectory() = Directory(directory)
 }
@@ -205,6 +205,14 @@ fun MainView() {
                     }
                     composable<DirectoryRoute> { backStateEntry ->
                         val directory = backStateEntry.toRoute<DirectoryRoute>().toDirectory() // complete object
+                        DirectoryView(
+                            directoryPath = directory.directory,
+                            onBack = {
+                                if (navController.previousBackStackEntry != null) {
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
                     }
                     composable<PlaylistRoute> { backStateEntry ->
                         val playlist = backStateEntry.toRoute<PlaylistRoute>().toPlaylist() // incomplete object
