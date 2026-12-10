@@ -10,8 +10,8 @@ import dev.lefredy.mestounes.registry.entity.TrackWithArtist
 interface PlaylistDao {
     // TODO: add async alts to all of those
 
-    @Query("SELECT * FROM playlists WHERE deleted = 0 ORDER BY owned DESC, name ASC")
-    suspend fun getAll(): List<PlaylistEntity>
+    @Query("SELECT * FROM playlists WHERE deleted = 0 AND LOWER(name) LIKE LOWER( '%' || :search || '%') ORDER BY owned DESC, name ASC")
+    suspend fun getAll(search: String = ""): List<PlaylistEntity>
 
     @Query("SELECT * FROM playlists WHERE id = :playlistId")
     suspend fun get(playlistId: Long): PlaylistEntity?

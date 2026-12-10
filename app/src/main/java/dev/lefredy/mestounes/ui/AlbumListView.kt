@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 fun AlbumListView(
     onAlbumClick: (Album) -> Unit = {},
     onArtistClick: (Artist) -> Unit = {},
+    searchQuery: String = ""
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -81,9 +82,9 @@ fun AlbumListView(
     val savedViewMode = remember(preferences) { preferences.getAlbumViewMode() }
     val savedSortOption = remember(preferences) { preferences.getAlbumSortOption() }
     val savedSortDirection = remember(preferences) { preferences.getAlbumSortDirection() }
-    val albumsFlow = remember(context) {
+    val albumsFlow = remember(context, searchQuery) {
         LocalLibrary.require(context)
-            .getAlbumsAsync()
+            .getAlbumsAsync(searchQuery)
             .catch { e ->
                 Log.e("AlbumListView", "Failed to load albums", e)
                 emit(emptyList())

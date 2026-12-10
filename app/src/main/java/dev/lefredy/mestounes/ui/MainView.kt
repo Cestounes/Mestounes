@@ -247,7 +247,7 @@ fun SearchInputBar(
     val keyboardController = LocalSoftwareKeyboardController.current
 
     val executeSearch = {
-        if (searchQuery.isNotBlank()) {
+        if (true) {
             onSearchExecuted(searchQuery)
             keyboardController?.hide() // Hide keyboard on search
         }

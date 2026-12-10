@@ -75,9 +75,9 @@ fun MainScreen(
     onLogoutClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onStatsClick: () -> Unit = {},
-    onSearchExecuted: (String) -> Unit = {},
 ) {
     var currentTabIndex by rememberSaveable { mutableIntStateOf(MainTab.Tracks.ordinal) }
+    var searchQuery by remember { mutableStateOf("") }
 
     MainScreenContent(
         isLoggedIn = isLoggedIn,
@@ -88,7 +88,9 @@ fun MainScreen(
         onLogoutClick = onLogoutClick,
         onSettingsClick = { onSettingsClick() },
         onStatsClick = onStatsClick,
-        onSearchExecuted = onSearchExecuted,
+        onSearchExecuted = { query ->
+            searchQuery = query
+        },
     ) { tab ->
         when (tab) {
             MainTab.Favorites -> FavoritesView(
@@ -115,7 +117,8 @@ fun MainScreen(
                             launchSingleTop = true
                         }
                     }
-                }
+                },
+                searchQuery = searchQuery
             )
             MainTab.Artists -> ArtistListView(
                 onArtistClick = { artist ->
@@ -124,7 +127,8 @@ fun MainScreen(
                             launchSingleTop = true
                         }
                     }
-                }
+                },
+                searchQuery = searchQuery
             )
             MainTab.Albums -> AlbumListView(
                 onAlbumClick = { navController.navigate(AlbumRoute(it)) { launchSingleTop = true } },
@@ -135,8 +139,9 @@ fun MainScreen(
                         }
                     }
                 },
+                searchQuery = searchQuery
             )
-            MainTab.Tracks -> TrackListScreen()
+            MainTab.Tracks -> TrackListScreen(searchQuery = searchQuery)
 
             MainTab.Genres -> GenreListView(
                 onGenreClick = { genre ->
@@ -145,10 +150,11 @@ fun MainScreen(
                             launchSingleTop = true
                         }
                     }
-                }
+                },
+                searchQuery = searchQuery
             )
             // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
-            MainTab.Folders -> DirectoryListView()
+            MainTab.Folders -> DirectoryListView(searchQuery = searchQuery)
         }
     }
 }

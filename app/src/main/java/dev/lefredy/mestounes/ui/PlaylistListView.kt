@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 @Composable
-fun PlaylistListView(onPlaylistClick: (Playlist) -> Unit = {}) {
+fun PlaylistListView(onPlaylistClick: (Playlist) -> Unit = {}, searchQuery: String = "") {
     val context = LocalContext.current
     val mediaPlayer = remember { MediaPlayer.require() }
     val scope = rememberCoroutineScope()
@@ -45,10 +45,10 @@ fun PlaylistListView(onPlaylistClick: (Playlist) -> Unit = {}) {
     var showCreatePopup by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(context, refreshKey) {
+    LaunchedEffect(context, refreshKey, searchQuery) {
         try {
             val library = LocalLibrary.require(context)
-            playlists = library.getPlaylists().onEach { it.fetchTracks() }
+            playlists = library.getPlaylists(searchQuery).onEach { it.fetchTracks() }
             favoriteIds = library.getFavoritesByType(FavoriteType.PLAYLIST)
                 .mapNotNull { (it as? Playlist)?.id }.toSet()
         } catch (e: CancellationException) {

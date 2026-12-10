@@ -22,21 +22,21 @@ interface GenreDao {
     @Query("SELECT * FROM genres WHERE trackPath = :trackPath")
     fun getFromTrackAsync(trackPath: String): Flow<List<GenreEntity>>
 
-    @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name")
-    suspend fun getAll(): Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>
-    @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name")
-    fun getAllAsync(): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
+    @Query("SELECT name, COUNT(*) AS trackCount FROM genres WHERE LOWER(name) LIKE LOWER( '%' || :search || '%')  GROUP BY name")
+    suspend fun getAll(search: String = ""): Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>
+    @Query("SELECT name, COUNT(*) AS trackCount FROM genres WHERE LOWER(name) LIKE LOWER( '%' || :search || '%')  GROUP BY name")
+    fun getAllAsync(search: String = ""): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
 
-    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC): Flow<Map<String, Int>> {
+    fun getAllAsyncSorted(sort: Sort = Sort.NAME, order: Order = Order.ASC, search: String = ""): Flow<Map<String, Int>> {
         return if (order == Order.ASC) {
-            getAllAsyncSortedNameAsc()
+            getAllAsyncSortedNameAsc(search)
         } else {
-            getAllAsyncSortedNameDesc()
+            getAllAsyncSortedNameDesc(search)
         }
     }
 
-    @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name ORDER BY name COLLATE NOCASE ASC")
-    fun getAllAsyncSortedNameAsc(): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
-    @Query("SELECT name, COUNT(*) AS trackCount FROM genres GROUP BY name ORDER BY name COLLATE NOCASE DESC")
-    fun getAllAsyncSortedNameDesc(): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
+    @Query("SELECT name, COUNT(*) AS trackCount FROM genres WHERE LOWER(name) LIKE LOWER( '%' || :search || '%') GROUP BY name ORDER BY name COLLATE NOCASE ASC")
+    fun getAllAsyncSortedNameAsc(search: String = ""): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
+    @Query("SELECT name, COUNT(*) AS trackCount FROM genres WHERE LOWER(name) LIKE LOWER( '%' || :search || '%') GROUP BY name ORDER BY name COLLATE NOCASE DESC")
+    fun getAllAsyncSortedNameDesc(search: String = ""): Flow<Map<@MapColumn(columnName = "name") String, @MapColumn(columnName = "trackCount") Int>>
 }
