@@ -60,6 +60,15 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+fun formatDirectoryDisplayPath(directoryPath: String): String =
+    directoryPath.trimEnd('/').ifBlank { "/" }
+
+fun trackFilename(track: Track): String =
+    track.path.substringAfterLast('/')
+
+fun sortDirectoryTracks(tracks: List<Track>): List<Track> =
+    tracks.sortedBy { trackFilename(it).lowercase() }
+
 @Composable
 fun DirectoryView(
     directoryPath: String,
@@ -115,6 +124,32 @@ fun DirectoryView(
         onBack = onBack,
         onPlay = { ordered, index -> playTracks(ordered, index, "Directory@$directoryPath") },
         onPlayRandomized = { ordered -> playTracks(ordered.shuffled(), 0, origin = null) },
+        onPlayNext = { ordered ->
+            if (ordered.isNotEmpty()) {
+                scope.launch {
+                    try {
+                        mediaPlayer.playNext(ordered)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("DirectoryView", "Failed to play next directory: $directoryPath", e)
+                    }
+                }
+            }
+        },
+        onAddToQueue = { ordered ->
+            if (ordered.isNotEmpty()) {
+                scope.launch {
+                    try {
+                        mediaPlayer.addToQueue(ordered)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("DirectoryView", "Failed to add directory to queue: $directoryPath", e)
+                    }
+                }
+            }
+        },
         onToggleFavorite = {
             scope.launch {
                 try {
@@ -123,6 +158,28 @@ fun DirectoryView(
                     throw e
                 } catch (e: Exception) {
                     Log.e("DirectoryView", "Failed to toggle favorite for directory: $directoryPath", e)
+                }
+            }
+        },
+        onPlayTrackNext = { track ->
+            scope.launch {
+                try {
+                    mediaPlayer.playNext(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("DirectoryView", "Failed to play next track: ${track.title}", e)
+                }
+            }
+        },
+        onAddTrackToQueue = { track ->
+            scope.launch {
+                try {
+                    mediaPlayer.addToQueue(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("DirectoryView", "Failed to add track to queue: ${track.title}", e)
                 }
             }
         },
@@ -151,15 +208,15 @@ fun DirectoryContent(
     onBack: () -> Unit = {},
     onPlay: (orderedTracks: List<Track>, startIndex: Int) -> Unit = { _, _ -> },
     onPlayRandomized: (orderedTracks: List<Track>) -> Unit = {},
+    onPlayNext: (orderedTracks: List<Track>) -> Unit = {},
+    onAddToQueue: (orderedTracks: List<Track>) -> Unit = {},
     onToggleFavorite: () -> Unit = {},
+    onPlayTrackNext: (Track) -> Unit = {},
+    onAddTrackToQueue: (Track) -> Unit = {},
     onToggleTrackFavorite: (Track) -> Unit = {},
 ) {
-    val sortedTracks = remember(tracks) {
-        tracks.sortedBy { it.path.substringAfterLast('/').lowercase() }
-    }
-    val displayPath = remember(directoryPath) {
-        directoryPath.trimEnd('/').ifEmpty { "/" }
-    }
+    val sortedTracks = remember(tracks) { sortDirectoryTracks(tracks) }
+    val displayPath = remember(directoryPath) { formatDirectoryDisplayPath(directoryPath) }
 
     Column(
         modifier = Modifier
@@ -168,7 +225,7 @@ fun DirectoryContent(
     ) {
         TopAppBar(
             windowInsets = WindowInsets(0),
-            title = { Text(displayPath, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = { Text(displayPath, maxLines = 1, overflow = TextOverflow.StartEllipsis) },
             navigationIcon = { IconButton(onClick = onBack) { Icons.ArrowBack() } },
         )
 
@@ -182,6 +239,8 @@ fun DirectoryContent(
                     onToggleFavorite = onToggleFavorite,
                     onPlay = { onPlay(sortedTracks, 0) },
                     onPlayRandomized = { onPlayRandomized(sortedTracks) },
+                    onPlayNext = { onPlayNext(sortedTracks) },
+                    onAddToQueue = { onAddToQueue(sortedTracks) },
                 )
             }
 
@@ -213,6 +272,8 @@ fun DirectoryContent(
                         isPlaying = currentTrack?.sameAs(track) == true,
                         isFavorite = track.favoriteRef in favoriteTrackRefs,
                         onClick = { onPlay(sortedTracks, index) },
+                        onPlayNext = { onPlayTrackNext(track) },
+                        onAddToQueue = { onAddTrackToQueue(track) },
                         onToggleFavorite = { onToggleTrackFavorite(track) },
                     )
                 }
@@ -234,6 +295,8 @@ private fun DirectoryStaticHeader(
     onToggleFavorite: () -> Unit,
     onPlay: () -> Unit,
     onPlayRandomized: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -307,6 +370,16 @@ private fun DirectoryStaticHeader(
                         onClick = { menuExpanded = false; onPlayRandomized() },
                     )
                     DropdownMenuItem(
+                        text = { Text("Play next") },
+                        enabled = trackCount > 0,
+                        onClick = { menuExpanded = false; onPlayNext() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to queue") },
+                        enabled = trackCount > 0,
+                        onClick = { menuExpanded = false; onAddToQueue() },
+                    )
+                    DropdownMenuItem(
                         text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },
                         onClick = { menuExpanded = false; onToggleFavorite() },
                     )
@@ -362,10 +435,12 @@ private fun DirectoryTrackRow(
     isPlaying: Boolean,
     isFavorite: Boolean,
     onClick: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val filename = remember(track.path) { track.path.substringAfterLast('/') }
+    val filename = remember(track.path) { trackFilename(track) }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -431,6 +506,14 @@ private fun DirectoryTrackRow(
                 DropdownMenuItem(
                     text = { Text("Play") },
                     onClick = { menuExpanded = false; onClick() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Play next") },
+                    onClick = { menuExpanded = false; onPlayNext() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Add to queue") },
+                    onClick = { menuExpanded = false; onAddToQueue() },
                 )
                 DropdownMenuItem(
                     text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },

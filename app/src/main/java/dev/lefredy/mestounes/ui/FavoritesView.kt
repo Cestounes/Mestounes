@@ -136,7 +136,7 @@ fun FavoritesView(
                         }
                     }
                     is Directory -> {
-                        val tracks = item.getTracks().sortedBy { it.path.substringAfterLast('/').lowercase() }
+                        val tracks = sortDirectoryTracks(item.getTracks())
                         if (tracks.isNotEmpty()) {
                             mediaPlayer.loadQueue(tracks, at = 0, ms = 0L, origin = "Directory@${item.directory}")
                             mediaPlayer.executePlay()
@@ -157,6 +157,7 @@ fun FavoritesView(
         is Artist -> groupArtistTracks(item.getTracks()).flatMap { it.tracks }
         is Genre -> item.getTracks().sortedBy { it.title.lowercase() }
         is Playlist -> LocalLibrary.require(context).getPlaylistTracks(item)
+        is Directory -> sortDirectoryTracks(item.getTracks())
         else -> emptyList()
     }
 
@@ -330,7 +331,7 @@ fun FavoritesContent(
                             onRemoveFavorite = { onRemoveFavorite(item) },
                         )
                         is Directory -> FavoriteCollectionRow(
-                            title = item.directory.trimEnd('/').ifEmpty { "/" },
+                            title = formatDirectoryDisplayPath(item.directory),
                             subtitle = "Folder",
                             icon = {
                                 Icons.Folder(
@@ -338,8 +339,11 @@ fun FavoritesContent(
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 )
                             },
+                            titleOverflow = TextOverflow.StartEllipsis,
                             onClick = { onItemClick(item, favoriteTracks) },
                             onPlay = { onPlayItem(item, favoriteTracks) },
+                            onPlayNext = { onPlayNextItem(item) },
+                            onAddToQueue = { onAddToQueueItem(item) },
                             onRemoveFavorite = { onRemoveFavorite(item) },
                         )
                     }
@@ -359,6 +363,7 @@ private fun FavoriteCollectionRow(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onRemoveFavorite: () -> Unit,
+    titleOverflow: TextOverflow = TextOverflow.Ellipsis,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -388,7 +393,7 @@ private fun FavoriteCollectionRow(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                overflow = titleOverflow,
             )
             Text(
                 text = subtitle,
