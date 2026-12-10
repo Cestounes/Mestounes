@@ -2,7 +2,6 @@ package dev.lefredy.mestounes.core
 
 import dev.lefredy.mestounes.modules.Action
 import kotlinx.serialization.Serializable
-import java.util.UUID
 
 @Serializable
 data class PlaySession (
