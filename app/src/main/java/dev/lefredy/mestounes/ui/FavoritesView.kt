@@ -45,6 +45,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Album
 import dev.lefredy.mestounes.core.Artist
+import dev.lefredy.mestounes.core.Directory
 import dev.lefredy.mestounes.core.Favoritable
 import dev.lefredy.mestounes.core.FavoriteType
 import dev.lefredy.mestounes.core.Genre
@@ -71,6 +72,7 @@ enum class FavoriteFilter(
     ARTISTS("Artists", FavoriteType.ARTIST),
     GENRES("Genres", FavoriteType.GENRE),
     PLAYLISTS("Playlists", FavoriteType.PLAYLIST),
+    DIRECTORIES("Folders", FavoriteType.DIRECTORY),
 }
 
 @Composable
@@ -78,6 +80,7 @@ fun FavoritesView(
     onAlbumClick: (Album) -> Unit = {},
     onGenreClick: (Genre) -> Unit = {},
     onPlaylistClick: (Playlist) -> Unit = {},
+    onDirectoryClick: (Directory) -> Unit = {},
     onArtistClick: ((Artist) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -132,6 +135,13 @@ fun FavoritesView(
                             mediaPlayer.executePlay()
                         }
                     }
+                    is Directory -> {
+                        val tracks = item.getTracks().sortedBy { it.path.substringAfterLast('/').lowercase() }
+                        if (tracks.isNotEmpty()) {
+                            mediaPlayer.loadQueue(tracks, at = 0, ms = 0L, origin = "Directory@${item.directory}")
+                            mediaPlayer.executePlay()
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -174,6 +184,7 @@ fun FavoritesView(
                 is Album -> onAlbumClick(item)
                 is Genre -> onGenreClick(item)
                 is Playlist -> onPlaylistClick(item)
+                is Directory -> onDirectoryClick(item)
                 is Artist -> onArtistClick?.invoke(item) ?: playItem(item, favoriteTracks)
             }
         },
@@ -316,6 +327,19 @@ fun FavoritesContent(
                             onPlay = { onPlayItem(item, favoriteTracks) },
                             onPlayNext = { onPlayNextItem(item) },
                             onAddToQueue = { onAddToQueueItem(item) },
+                            onRemoveFavorite = { onRemoveFavorite(item) },
+                        )
+                        is Directory -> FavoriteCollectionRow(
+                            title = item.directory.trimEnd('/').ifEmpty { "/" },
+                            subtitle = "Folder",
+                            icon = {
+                                Icons.Folder(
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            },
+                            onClick = { onItemClick(item, favoriteTracks) },
+                            onPlay = { onPlayItem(item, favoriteTracks) },
                             onRemoveFavorite = { onRemoveFavorite(item) },
                         )
                     }

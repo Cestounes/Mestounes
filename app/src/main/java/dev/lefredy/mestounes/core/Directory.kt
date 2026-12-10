@@ -4,8 +4,11 @@ import dev.lefredy.mestounes.registry.LocalLibrary
 
 class Directory (
     val directory: String,
-) {
+) : Favoritable {
     var trackCount: Int? = null
+
+    override val favoriteRef = directory.ifEmpty { "/" }
+    override val favoriteType = FavoriteType.DIRECTORY
 
     constructor(
         directory: String,
