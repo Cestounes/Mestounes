@@ -64,10 +64,10 @@ class AlbumViewLogicTest {
     @Test
     fun sortAlbums_byReleaseDateKeepsUndatedLastInBothDirections() {
         val albums = listOf(
-            Album("Untitled", Artist("Local"), date = null),
-            Album("Discovery", Artist("Daft Punk"), date = 2001),
-            Album("Kind of Blue", Artist("Miles Davis"), date = 1959),
-            Album("Random Access Memories", Artist("Daft Punk"), date = 2013),
+            Album("Untitled", Artist("Local"), trackCount = 0, date = null),
+            Album("Discovery", Artist("Daft Punk"), trackCount = 0, date = 2001),
+            Album("Kind of Blue", Artist("Miles Davis"), trackCount = 0, date = 1959),
+            Album("Random Access Memories", Artist("Daft Punk"), trackCount = 0, date = 2013),
         )
 
         val asc = sortAlbums(albums, AlbumSortOption.RELEASE_DATE, SortDirection.Ascending)
@@ -86,10 +86,10 @@ class AlbumViewLogicTest {
     @Test
     fun groupAlbumsByArtist_groupsAndOrdersArtistsAndTheirAlbums() {
         val albums = listOf(
-            Album("The Wall", Artist("Pink Floyd"), date = 1979),
-            Album("Random Access Memories", Artist("Daft Punk"), date = 2013),
-            Album("Discovery", Artist("Daft Punk"), date = 2001),
-            Album("Dark Side", Artist("Pink Floyd"), date = 1973),
+            Album("The Wall", Artist("Pink Floyd"), trackCount = 0, date = 1979),
+            Album("Random Access Memories", Artist("Daft Punk"), trackCount = 0, date = 2013),
+            Album("Discovery", Artist("Daft Punk"), trackCount = 0, date = 2001),
+            Album("Dark Side", Artist("Pink Floyd"), trackCount = 0, date = 1973),
         )
 
         val carousels = groupAlbumsByArtist(albums)
