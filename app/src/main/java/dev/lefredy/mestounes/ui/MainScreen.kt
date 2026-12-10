@@ -57,6 +57,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 
 enum class MainTab(val title: String) {
     // Discovery("Discovery"), // Skipped for now (Issue #5)
+    Favorites("Favorites"),
     Playlist("Playlists"),
     Artists("Artists"),
     Albums("Albums"),
@@ -90,6 +91,23 @@ fun MainScreen(
         onSearchExecuted = onSearchExecuted,
     ) { tab ->
         when (tab) {
+            MainTab.Favorites -> FavoritesView(
+                onAlbumClick = { album ->
+                    if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                        navController.navigate(AlbumRoute(album)) { launchSingleTop = true }
+                    }
+                },
+                onGenreClick = { genre ->
+                    if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                        navController.navigate(GenreRoute(genre)) { launchSingleTop = true }
+                    }
+                },
+                onPlaylistClick = { playlist ->
+                    if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                        navController.navigate(PlaylistRoute(playlist)) { launchSingleTop = true }
+                    }
+                },
+            )
             MainTab.Playlist -> PlaylistListView(
                 onPlaylistClick = { playlist ->
                     if (navController.currentDestination?.hasRoute<MainRoute>() == true) {

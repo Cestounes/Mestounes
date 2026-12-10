@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.lefredy.mestounes.core.FavoriteType
 import dev.lefredy.mestounes.core.Genre
 import dev.lefredy.mestounes.core.Track
 import dev.lefredy.mestounes.modules.MediaPlayer
@@ -52,7 +53,9 @@ import dev.lefredy.mestounes.registry.entity.TrackEntity
 import dev.lefredy.mestounes.registry.entity.TrackWithArtist
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -61,9 +64,10 @@ fun GenreView(
     onBack: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val genre = remember(genreName) { Genre(genreName) }
     val tracks by remember(context, genreName) {
         LocalLibrary.require(context)
-            .getTracksByGenreAsync(Genre(genreName))
+            .getTracksByGenreAsync(genre)
             .catch { e ->
                 Log.e("GenreView", "Failed to load tracks for genre: $genreName", e)
                 emit(emptyList())
@@ -73,8 +77,18 @@ fun GenreView(
     val mediaPlayer = remember { MediaPlayer.require() }
     val scope = rememberCoroutineScope()
 
-    // TODO: Issue #24 - Persist favorite state once Favorites is implemented
-    var isFavorite by remember(genreName) { mutableStateOf(false) }
+    val isFavorite by remember(context, genreName) {
+        LocalLibrary.require(context)
+            .isFavoriteAsync(genre)
+            .catch { emit(false) }
+    }.collectAsState(initial = false)
+
+    val favoriteTrackRefs by remember(context) {
+        LocalLibrary.require(context)
+            .getFavoritesByTypeAsync(FavoriteType.TRACK)
+            .map { favorites -> favorites.map { it.favoriteRef }.toSet() }
+            .catch { emit(emptySet()) }
+    }.collectAsState(initial = emptySet())
 
     fun playTracks(queue: List<Track>, startIndex: Int, origin: String?) {
         if (queue.isEmpty()) return
@@ -89,10 +103,32 @@ fun GenreView(
         tracks = tracks,
         currentTrack = mediaPlayer.currentTrack,
         isFavorite = isFavorite,
+        favoriteTrackRefs = favoriteTrackRefs,
         onBack = onBack,
         onPlay = { ordered, index -> playTracks(ordered, index, "Genre@$genreName") },
         onPlayRandomized = { ordered -> playTracks(ordered.shuffled(), 0, origin = null) },
-        onToggleFavorite = { isFavorite = !isFavorite },
+        onToggleFavorite = {
+            scope.launch {
+                try {
+                    genre.toggleFavorite()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("GenreView", "Failed to toggle favorite for genre: $genreName", e)
+                }
+            }
+        },
+        onToggleTrackFavorite = { track ->
+            scope.launch {
+                try {
+                    track.toggleFavorite()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("GenreView", "Failed to toggle favorite for track: ${track.title}", e)
+                }
+            }
+        },
     )
 }
 
@@ -103,10 +139,12 @@ fun GenreContent(
     tracks: List<Track>,
     currentTrack: Track? = null,
     isFavorite: Boolean = false,
+    favoriteTrackRefs: Set<String> = emptySet(),
     onBack: () -> Unit = {},
     onPlay: (orderedTracks: List<Track>, startIndex: Int) -> Unit = { _, _ -> },
     onPlayRandomized: (orderedTracks: List<Track>) -> Unit = {},
     onToggleFavorite: () -> Unit = {},
+    onToggleTrackFavorite: (Track) -> Unit = {},
 ) {
     val sortedTracks = remember(tracks) { tracks.sortedBy { it.title.lowercase() } }
     val displayName = remember(genreName) { genreName.replaceFirstChar { it.titlecase() } }
@@ -161,7 +199,9 @@ fun GenreContent(
                     TrackListItem(
                         track = track,
                         isPlaying = currentTrack?.sameAs(track) == true,
+                        isFavorite = track.favoriteRef in favoriteTrackRefs,
                         onClick = { onPlay(sortedTracks, index) },
+                        onToggleFavorite = { onToggleTrackFavorite(track) },
                     )
                 }
             }

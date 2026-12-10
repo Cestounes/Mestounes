@@ -1,5 +1,6 @@
 package dev.lefredy.mestounes.ui
 
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -33,6 +34,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,10 +45,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.lefredy.mestounes.core.Artist
+import dev.lefredy.mestounes.core.FavoriteType
 import dev.lefredy.mestounes.registry.LocalLibrary
 import dev.lefredy.mestounes.ui.component.SelectionBar
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.ui.theme.PremierKotlinAppTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 enum class ArtistSortOrder(val label: String) {
     ASCENDING("A → Z"),
@@ -58,20 +65,44 @@ fun ArtistListView(
     onArtistClick: (Artist) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val artistsFlow = remember(context) {
         LocalLibrary.require(context).getEveryArtistsAsync()
     }
     val artists by artistsFlow.collectAsState(initial = emptyList())
+    val favoriteArtistRefsFlow = remember(context) {
+        LocalLibrary.require(context)
+            .getFavoritesByTypeAsync(FavoriteType.ARTIST)
+            .map { favorites -> favorites.map { it.favoriteRef }.toSet() }
+            .catch { e ->
+                Log.e("ArtistListView", "Failed to load favorite artists", e)
+                emit(emptySet())
+            }
+    }
+    val favoriteArtistRefs by favoriteArtistRefsFlow.collectAsState(initial = emptySet())
 
     ArtistListContent(
         artists = artists,
+        favoriteArtistRefs = favoriteArtistRefs,
         onArtistClick = onArtistClick,
+        onAddArtistToFavorites = { artist ->
+            scope.launch {
+                try {
+                    artist.toggleFavorite()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("ArtistListView", "Failed to toggle favorite for artist ${artist.name}", e)
+                }
+            }
+        },
     )
 }
 
 @Composable
 fun ArtistListContent(
     artists: List<Artist>,
+    favoriteArtistRefs: Set<String> = emptySet(),
     initialSelected: Set<Artist> = emptySet(),
     onArtistClick: (Artist) -> Unit = {},
     onPlayArtist: (Artist) -> Unit = {},
@@ -137,6 +168,7 @@ fun ArtistListContent(
                 items(sortedArtists, key = { it.name }) { artist ->
                     ArtistGridItem(
                         artist = artist,
+                        isFavorite = artist.favoriteRef in favoriteArtistRefs,
                         isSelected = artist in selectedArtists,
                         isSelectionMode = isSelectionMode,
                         onClick = {
@@ -203,6 +235,7 @@ private fun ArtistListEmptyState() {
 @Composable
 fun ArtistGridItem(
     artist: Artist,
+    isFavorite: Boolean = false,
     isSelected: Boolean,
     isSelectionMode: Boolean,
     onClick: () -> Unit,
@@ -256,6 +289,14 @@ fun ArtistGridItem(
                 overflow = TextOverflow.Ellipsis,
             )
 
+            if (isFavorite && !isSelectionMode) {
+                Icons.Favorite(
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                    description = "Favorited",
+                )
+            }
+
             if (!isSelectionMode) {
                 Box {
                     IconButton(
@@ -279,7 +320,7 @@ fun ArtistGridItem(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Add to favorites") },
+                            text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },
                             onClick = {
                                 menuExpanded = false
                                 onAddToFavorites()
