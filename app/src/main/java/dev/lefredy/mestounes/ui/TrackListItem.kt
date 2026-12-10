@@ -41,6 +41,7 @@ fun TrackListItem(
     isFavorite: Boolean = false,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit = {},
+    onPlayNext: () -> Unit = {},
     onAddToQueue: () -> Unit = {},
     onShowDetails: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -131,6 +132,13 @@ fun TrackListItem(
                         onClick = {
                             menuExpanded = false
                             onToggleFavorite()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Play next") },
+                        onClick = {
+                            menuExpanded = false
+                            onPlayNext()
                         }
                     )
                     DropdownMenuItem(

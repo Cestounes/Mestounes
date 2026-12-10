@@ -129,6 +129,54 @@ fun GenreView(
                 }
             }
         },
+        onPlayNext = { ordered ->
+            if (ordered.isNotEmpty()) {
+                scope.launch {
+                    try {
+                        mediaPlayer.playNext(ordered)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("GenreView", "Failed to queue next for genre: $genreName", e)
+                    }
+                }
+            }
+        },
+        onAddToQueue = { ordered ->
+            if (ordered.isNotEmpty()) {
+                scope.launch {
+                    try {
+                        mediaPlayer.addToQueue(ordered)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("GenreView", "Failed to add genre $genreName to queue", e)
+                    }
+                }
+            }
+        },
+        onPlayTrackNext = { track ->
+            scope.launch {
+                try {
+                    mediaPlayer.playNext(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("GenreView", "Failed to play next track: ${track.title}", e)
+                }
+            }
+        },
+        onAddTrackToQueue = { track ->
+            scope.launch {
+                try {
+                    mediaPlayer.addToQueue(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("GenreView", "Failed to add track ${track.title} to queue", e)
+                }
+            }
+        },
     )
 }
 
@@ -145,6 +193,10 @@ fun GenreContent(
     onPlayRandomized: (orderedTracks: List<Track>) -> Unit = {},
     onToggleFavorite: () -> Unit = {},
     onToggleTrackFavorite: (Track) -> Unit = {},
+    onPlayNext: (List<Track>) -> Unit = {},
+    onAddToQueue: (List<Track>) -> Unit = {},
+    onPlayTrackNext: (Track) -> Unit = {},
+    onAddTrackToQueue: (Track) -> Unit = {},
 ) {
     val sortedTracks = remember(tracks) { tracks.sortedBy { it.title.lowercase() } }
     val displayName = remember(genreName) { genreName.replaceFirstChar { it.titlecase() } }
@@ -170,6 +222,8 @@ fun GenreContent(
                     onToggleFavorite = onToggleFavorite,
                     onPlay = { onPlay(sortedTracks, 0) },
                     onPlayRandomized = { onPlayRandomized(sortedTracks) },
+                    onPlayNext = { onPlayNext(sortedTracks) },
+                    onAddToQueue = { onAddToQueue(sortedTracks) },
                 )
             }
 
@@ -202,6 +256,8 @@ fun GenreContent(
                         isFavorite = track.favoriteRef in favoriteTrackRefs,
                         onClick = { onPlay(sortedTracks, index) },
                         onToggleFavorite = { onToggleTrackFavorite(track) },
+                        onPlayNext = { onPlayTrackNext(track) },
+                        onAddToQueue = { onAddTrackToQueue(track) },
                     )
                 }
             }
@@ -222,6 +278,8 @@ private fun GenreStaticHeader(
     onToggleFavorite: () -> Unit,
     onPlay: () -> Unit,
     onPlayRandomized: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -291,6 +349,16 @@ private fun GenreStaticHeader(
                         text = { Text("Play randomized") },
                         enabled = trackCount > 0,
                         onClick = { menuExpanded = false; onPlayRandomized() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Play next") },
+                        enabled = trackCount > 0,
+                        onClick = { menuExpanded = false; onPlayNext() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to queue") },
+                        enabled = trackCount > 0,
+                        onClick = { menuExpanded = false; onAddToQueue() },
                     )
                     DropdownMenuItem(
                         text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },
