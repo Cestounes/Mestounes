@@ -87,11 +87,13 @@ class MediaPlayer private constructor() {
             }
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
                 super.onMediaMetadataChanged(mediaMetadata)
+                currentMediaMetadata = mediaMetadata
                 onMediaMetadataChanged.call(mediaMetadata)
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 super.onMediaItemTransition(mediaItem, reason)
                 currentTrack = mediaItem?.localConfiguration?.tag as? Track
+                currentMediaMetadata = mediaItem?.mediaMetadata
                 onMediaItemTransition.call(mediaItem?.localConfiguration?.tag as? Track)
             }
             override fun onIsPlayingChanged(_isPlaying: Boolean) {
@@ -185,6 +187,8 @@ class MediaPlayer private constructor() {
     // @Deprecated("Use built-in mutable state 'currentTrack' instead") fun getCurrentTrack(): Track? = player?.currentMediaItem?.localConfiguration?.tag as? Track
 
     var currentTrack by mutableStateOf<Track?>(null)
+        private set
+    var currentMediaMetadata by mutableStateOf<MediaMetadata?>(null)
         private set
     var isPlaying by mutableStateOf(false)
         private set
