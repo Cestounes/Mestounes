@@ -157,6 +157,54 @@ fun AlbumView(
                 }
             }
         },
+        onPlayNext = { orderedTracks ->
+            if (orderedTracks.isNotEmpty()) {
+                scope.launch {
+                    try {
+                        mediaPlayer.playNext(orderedTracks)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("AlbumView", "Failed to play next album ${album.name}", e)
+                    }
+                }
+            }
+        },
+        onAddAlbumToQueue = { orderedTracks ->
+            if (orderedTracks.isNotEmpty()) {
+                scope.launch {
+                    try {
+                        mediaPlayer.addToQueue(orderedTracks)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("AlbumView", "Failed to add album ${album.name} to queue", e)
+                    }
+                }
+            }
+        },
+        onPlayTrackNext = { track ->
+            scope.launch {
+                try {
+                    mediaPlayer.playNext(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("AlbumView", "Failed to play next track ${track.title}", e)
+                }
+            }
+        },
+        onAddTrackToQueue = { track ->
+            scope.launch {
+                try {
+                    mediaPlayer.addToQueue(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("AlbumView", "Failed to add track ${track.title} to queue", e)
+                }
+            }
+        },
         onAddTrackToFavorites = { track ->
             scope.launch {
                 try {
@@ -184,7 +232,10 @@ fun AlbumViewContent(
     onToggleFavorite: () -> Unit = {},
     onPlayAll: (List<Track>) -> Unit = {},
     onPlayRandomized: (List<Track>) -> Unit = {},
+    onPlayNext: (List<Track>) -> Unit = {},
+    onAddAlbumToQueue: (List<Track>) -> Unit = {},
     onTrackClick: (Track, List<Track>) -> Unit = { _, _ -> },
+    onPlayTrackNext: (Track) -> Unit = {},
     onAddTrackToQueue: (Track) -> Unit = {},
     onAddTrackToFavorites: (Track) -> Unit = {},
 ) {
@@ -232,6 +283,8 @@ fun AlbumViewContent(
                     onToggleFavorite = onToggleFavorite,
                     onPlayAll = { onPlayAll(orderedTracks) },
                     onPlayRandomized = { onPlayRandomized(orderedTracks) },
+                    onPlayNext = { onPlayNext(orderedTracks) },
+                    onAddToQueue = { onAddAlbumToQueue(orderedTracks) },
                 )
             }
 
@@ -261,6 +314,7 @@ fun AlbumViewContent(
                             isPlaying = track == currentTrack,
                             isFavorite = track.favoriteRef in favoriteTrackRefs,
                             onClick = { onTrackClick(track, orderedTracks) },
+                            onPlayNext = { onPlayTrackNext(track) },
                             onAddToQueue = { onAddTrackToQueue(track) },
                             onAddToFavorites = { onAddTrackToFavorites(track) },
                         )
@@ -281,6 +335,8 @@ private fun AlbumStaticHeader(
     onToggleFavorite: () -> Unit,
     onPlayAll: () -> Unit,
     onPlayRandomized: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -379,6 +435,22 @@ private fun AlbumStaticHeader(
                         },
                     )
                     DropdownMenuItem(
+                        text = { Text("Play next") },
+                        enabled = trackCount > 0,
+                        onClick = {
+                            menuExpanded = false
+                            onPlayNext()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to queue") },
+                        enabled = trackCount > 0,
+                        onClick = {
+                            menuExpanded = false
+                            onAddToQueue()
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },
                         onClick = {
                             menuExpanded = false
@@ -457,6 +529,7 @@ private fun AlbumTrackRow(
     isPlaying: Boolean,
     isFavorite: Boolean,
     onClick: () -> Unit,
+    onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToFavorites: () -> Unit,
 ) {
@@ -540,6 +613,13 @@ private fun AlbumTrackRow(
                     onClick = {
                         menuExpanded = false
                         onClick()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Play next") },
+                    onClick = {
+                        menuExpanded = false
+                        onPlayNext()
                     },
                 )
                 DropdownMenuItem(
