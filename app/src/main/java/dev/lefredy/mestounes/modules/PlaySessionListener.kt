@@ -375,7 +375,7 @@ fun playSessionListener(context: Context, player: Player): () -> Unit {
 //                    val res = httpClient.request("GET", "$baseUrl/api/v1/users/me", jsonBody = null, bearerToken = stockage.charger("auth_token", ""))
                     for (p in playSessions) {
                         val res = httpClient.request(
-                            "POST", "$baseUrl/api/v1/metrics/playsession",
+                            "POST", "$baseUrl/api/v1/metrics/PlaySession",
                             jsonBody = Json.encodeToString(p),
                             bearerToken = stockage.charger("auth_token", "")
                         )

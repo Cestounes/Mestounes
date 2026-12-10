@@ -149,7 +149,7 @@ class HttpUrlConnectionAuthClient : AuthHttpClient {
             }
             if (jsonBody != null) {
                 conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.setRequestProperty("Content-Type", "application/json")
                 conn.outputStream.use { out ->
                     out.write(jsonBody.toByteArray(Charsets.UTF_8))
                 }
