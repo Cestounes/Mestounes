@@ -177,6 +177,17 @@ fun MainView() {
                     }
                     composable<ArtistRoute> { backStateEntry ->
                         val artist = backStateEntry.toRoute<ArtistRoute>().toArtist() // complete object
+                        ArtistView(
+                            artist = artist,
+                            onBack = {
+                                if (navController.previousBackStackEntry != null) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onAlbumClick = { album ->
+                                navController.navigate(AlbumRoute(album)) { launchSingleTop = true }
+                            },
+                        )
                     }
                     composable<AlbumRoute> { backStateEntry ->
                         val album = backStateEntry.toRoute<AlbumRoute>().toAlbum() // complete object
@@ -186,6 +197,9 @@ fun MainView() {
                                 if (navController.previousBackStackEntry != null) {
                                     navController.popBackStack()
                                 }
+                            },
+                            onArtistClick = { artist ->
+                                navController.navigate(ArtistRoute(artist)) { launchSingleTop = true }
                             },
                         )
                     }

@@ -117,9 +117,24 @@ fun MainScreen(
                     }
                 }
             )
-            MainTab.Artists -> ArtistListView()
+            MainTab.Artists -> ArtistListView(
+                onArtistClick = { artist ->
+                    if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                        navController.navigate(ArtistRoute(artist)) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            )
             MainTab.Albums -> AlbumListView(
                 onAlbumClick = { navController.navigate(AlbumRoute(it)) { launchSingleTop = true } },
+                onArtistClick = { artist ->
+                    if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                        navController.navigate(ArtistRoute(artist)) {
+                            launchSingleTop = true
+                        }
+                    }
+                },
             )
             MainTab.Tracks -> TrackListScreen()
 
