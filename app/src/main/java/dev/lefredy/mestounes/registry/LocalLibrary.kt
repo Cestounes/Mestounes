@@ -201,6 +201,7 @@ class LocalLibrary private constructor(
             FavoriteType.PLAYLIST -> entity.ref.toLongOrNull()?.let { id ->
                 libraryDatabase.playlistDao().getExisting(id)?.let(::Playlist)
             }
+            FavoriteType.DIRECTORY -> Directory(Directory.decodeFavoriteRef(entity.ref))
             null -> null
         }
     }

@@ -109,6 +109,11 @@ fun MainScreen(
                         navController.navigate(PlaylistRoute(playlist)) { launchSingleTop = true }
                     }
                 },
+                onDirectoryClick = { directory ->
+                    if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                        navController.navigate(DirectoryRoute(directory)) { launchSingleTop = true }
+                    }
+                },
             )
             MainTab.Playlist -> PlaylistListView(
                 onPlaylistClick = { playlist ->
@@ -154,7 +159,16 @@ fun MainScreen(
                 searchQuery = searchQuery
             )
             // MainTab.Folders -> LocalFolderTabScreen(navController, playerSheetProxy)
-            MainTab.Folders -> DirectoryListView(searchQuery = searchQuery)
+            MainTab.Folders -> DirectoryListView(
+                onDirectoryClick = { directory ->
+                    if (navController.currentDestination?.hasRoute<MainRoute>() == true) {
+                        navController.navigate(DirectoryRoute(directory)) {
+                            launchSingleTop = true
+                        }
+                    }
+                },
+                searchQuery = searchQuery
+            )
         }
     }
 }

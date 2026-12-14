@@ -8,7 +8,8 @@ enum class FavoriteType(val dbValue: String) {
     ALBUM("album"),
     ARTIST("artist"),
     GENRE("genre"),
-    PLAYLIST("playlist");
+    PLAYLIST("playlist"),
+    DIRECTORY("directory");
 
     companion object {
         fun fromDbValue(value: String): FavoriteType? {
