@@ -49,6 +49,9 @@ object MainRoute
 object SettingsRoute
 
 @Serializable
+object StatsRoute
+
+@Serializable
 data class AlbumRoute(val name: String, val artist: String) {
     constructor(album: Album) : this(album.name, album.albumArtist.name)
     fun toAlbum() = Album(name, Artist(artist))
@@ -153,11 +156,21 @@ fun MainView() {
                             onLoginClick = { authDialogMode = AuthDialogMode.LOGIN },
                             onSignInClick = { authDialogMode = AuthDialogMode.SIGN_UP },
                             onLogoutClick = { authManager.logout() },
+                            onStatsClick = {
+                                navController.navigate(StatsRoute) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onSettingsClick = {
                                 navController.navigate(SettingsRoute) {
                                     launchSingleTop = true
                                 }
                             }
+                        )
+                    }
+                    composable<StatsRoute> {
+                        StatsView(
+                            onBack = { navController.popBackStack() },
                         )
                     }
                     composable<SettingsRoute> {

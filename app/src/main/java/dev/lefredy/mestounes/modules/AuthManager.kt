@@ -106,7 +106,7 @@ private class StockageAuthTokenStore(context: Context) : AuthTokenStore {
     }
 }
 
-private const val MAX_AUTH_RESPONSE_CHARS = 16_384
+private const val MAX_AUTH_RESPONSE_CHARS = 524_288
 private const val MAX_JWT_LENGTH = 4096
 
 private fun Reader.readBoundedText(maxChars: Int, throwOnExceed: Boolean): String {
@@ -121,11 +121,11 @@ private fun Reader.readBoundedText(maxChars: Int, throwOnExceed: Boolean): Strin
                 throw IOException("Response body too large.")
             }
             if (remaining > 0) {
-                builder.append(buffer, 0, remaining)
+                builder.appendRange(buffer, 0, remaining)
             }
             break
         }
-        builder.append(buffer, 0, read)
+        builder.appendRange(buffer, 0, read)
     }
     return builder.toString()
 }

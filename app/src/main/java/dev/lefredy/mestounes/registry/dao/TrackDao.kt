@@ -5,6 +5,7 @@ import dev.lefredy.mestounes.core.Order
 import dev.lefredy.mestounes.core.Sort
 import dev.lefredy.mestounes.registry.entity.*
 import kotlinx.coroutines.flow.Flow
+import java.util.UUID
 
 @Dao
 interface TrackDao {
@@ -23,6 +24,10 @@ interface TrackDao {
     suspend fun get(path: String): TrackWithArtist?
     @Transaction @Query("SELECT * FROM tracks WHERE path = :path")
     fun getAsync(path: String): Flow<TrackWithArtist?>
+    @Transaction @Query("SELECT * FROM tracks WHERE trackId = :uuid")
+    suspend fun getById(uuid: UUID): TrackWithArtist?
+    @Transaction @Query("SELECT * FROM tracks WHERE trackId = :uuid")
+    fun getByIdAsync(uuid: UUID): Flow<TrackWithArtist?>
 
     @Transaction @Query("SELECT * FROM tracks WHERE path = :path")
     suspend fun getRaw(path: String): TrackEntity?

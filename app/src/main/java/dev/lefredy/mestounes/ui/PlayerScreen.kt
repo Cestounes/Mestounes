@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -90,6 +91,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.lefredy.mestounes.core.Album
 import dev.lefredy.mestounes.core.Artist
 import dev.lefredy.mestounes.modules.MediaPlayer
+import dev.lefredy.mestounes.ui.component.HeatmapGraph
 import dev.lefredy.mestounes.ui.component.PlayerPrimaryButtons
 import dev.lefredy.mestounes.ui.icons.Icons
 import dev.lefredy.mestounes.utils.Listeners
@@ -449,7 +451,9 @@ fun MiniPlayer(
         horizontalArrangement = Arrangement.spacedBy(padding)
     ) {
         val artboardShape = RoundedCornerShape(percent = 50)
-        if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "", Modifier.size(miniPlayerHeight - padding * 2).clip(artboardShape))
+        if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "", Modifier
+            .size(miniPlayerHeight - padding * 2)
+            .clip(artboardShape))
         else Box(
             modifier = Modifier
                 .size(miniPlayerHeight - padding * 2)
@@ -554,10 +558,16 @@ fun PlaybackSlider(isPlayerOpen: () -> Boolean) {
             delay(100L.milliseconds) // Update every half second
         }
     }
-
+    if (mediaPlayer.currentTrack != null) {
+        HeatmapGraph(
+            mediaPlayer.currentTrack!!,
+            modifier = Modifier
+                .padding(24.dp, 24.dp, 24.dp, 0.dp)
+        )
+    }
     Column (
         modifier = Modifier
-            .padding(24.dp)
+            .padding(24.dp, 0.dp, 24.dp, 24.dp)
     ) {
         InteractiveWavySlider(
             value = currentPosition,
@@ -633,7 +643,7 @@ fun InteractiveWavySlider(
             wavelength = 40.dp,
             stopSize = 0.dp,
             amplitude = { prg -> (if (0.05f < prg && prg < 0.95f) 1f else 0f) * (if (enabled) 1f else 0f) },
-            gapSize = 0.dp,
+//            gapSize = 0.dp,
             waveSpeed = 18.dp,
             stroke = Stroke(6 * LocalDensity.current.density, cap = StrokeCap.Round),
             trackStroke = Stroke(6 * LocalDensity.current.density, cap = StrokeCap.Round)
@@ -642,7 +652,7 @@ fun InteractiveWavySlider(
             modifier = Modifier
                 .width(6.dp)
                 .height(24.dp)
-                .offset(x = with(LocalDensity.current) { (value * widthPx).toDp() }, y = 0.dp)
+                .offset(x = with(LocalDensity.current) { (value * widthPx).toDp() - 3.dp }, y = 0.dp)
                 .clip(RoundedCornerShape(3.dp))
                 .background(MaterialTheme.colorScheme.primary)
         )

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import java.util.UUID
 
 @JvmName("genreFromMap")
 private fun GenreAsync(emission: Map<String, Int>) = emission.map(::Genre)
@@ -78,6 +79,9 @@ class LocalLibrary private constructor(
 
     suspend fun getTrack(path: String) = libraryDatabase.trackDao().get(path)?.let(::Track)
     fun getTrackAsync(path: String) = libraryDatabase.trackDao().getAsync(path).map{it?.let(::Track)}
+
+    suspend fun getTrackById(uuid: UUID) = libraryDatabase.trackDao().getById(uuid)?.let(::Track)
+    fun getTrackAsyncById(uuid: UUID) = libraryDatabase.trackDao().getByIdAsync(uuid).map{it?.let(::Track)}
 
     suspend fun getTrackRaw(path: String) = libraryDatabase.trackDao().getRaw(path)?.let(::Track)
     fun getTrackRawAsync(path: String) = libraryDatabase.trackDao().getRawAsync(path).map{it?.let(::Track)}
