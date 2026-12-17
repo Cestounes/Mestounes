@@ -30,7 +30,6 @@ import dev.lefredy.mestounes.storage.SettingsPreferences
 import dev.lefredy.mestounes.storage.Stockage
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -66,7 +65,7 @@ fun HeatmapGraph(
                 Log.d("Heatmap", res.code.toString())
                 Log.d("Heatmap", res.body)
                 val element = Json.parseToJsonElement(res.body).jsonObject
-                heatmap = element[""]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull } ?: listOf(0, 0)
+                heatmap = element["values"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull } ?: listOf(0, 0)
             }
         }
     }

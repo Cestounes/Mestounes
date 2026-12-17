@@ -145,7 +145,7 @@ fun StatsView(
         }
     }
 
-    Column() {
+    Column {
         TopAppBar(
             windowInsets = WindowInsets(0),
             title = {
@@ -162,7 +162,7 @@ fun StatsView(
         )
 
         Column(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(32.dp, 0.dp, 32.dp, 80.dp)) {
-            Row() {
+            Row {
                 Checkbox(checked = personal, onCheckedChange = {personal = it})
                 Text("My stats only")
             }
